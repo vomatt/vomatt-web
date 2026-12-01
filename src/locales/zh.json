@@ -349,13 +349,13 @@
 			"nobody": "沒有人",
 			"nobodyHint": "包括你在內都看不到，只顯示總數。",
 			"owner": "只有我",
-			"ownerHint": "只有你能看到誰選了哪個選項，其他人看得到總數。",
+			"ownerHint": "只有你能看到誰選了哪個選項，其他人看得到總數。如果有人匿名投票，就不會顯示每個人的選擇。",
 			"signed-in": "所有登入的使用者",
-			"signed-inHint": "每位登入的使用者都能看到誰選了什麼。",
+			"signed-inHint": "每位登入的使用者都能看到誰選了什麼。如果有人匿名投票，就不會顯示每個人的選擇。",
 			"invited": "所有受邀者",
-			"invitedHint": "所有受邀者都能看到誰選了什麼。",
+			"invitedHint": "所有受邀者都能看到誰選了什麼。如果有人匿名投票，就不會顯示每個人的選擇。",
 			"community": "只有 {name} 的管理團隊",
-			"communityHint": "{name} 的擁有者、管理員和分析師能看到誰選了哪個選項，其他人看得到總數。"
+			"communityHint": "{name} 的擁有者、管理員和分析師能看到誰選了哪個選項，其他人看得到總數。如果有人匿名投票，就不會顯示每個人的選擇。"
 		},
 		"visibilityNote": "投票者投票前會先看到這個設定。",
 		"publish": "發布投票",
@@ -400,12 +400,12 @@
 		"audienceLabel": "誰能看到並投票？",
 		"audienceOption": {
 			"public": "所有人",
-			"unlisted": "不公開列出",
+			"unlisted": "知道連結的人",
 			"invite-only": "僅限受邀者"
 		},
 		"audienceHint": {
 			"public": "會出現在動態、探索與搜尋中，任何人都能投票。",
-			"unlisted": "不會出現在任何列表，持有連結的人都能投票。",
+			"unlisted": "不會出現在動態、探索與搜尋中，知道連結的人都能看到並投票。",
 			"invite-only": "只有你邀請的人能看到並投票。"
 		},
 		"audienceNote": "投票開始後就不能再更改。",
@@ -414,7 +414,7 @@
 		"inviteesManaged": "請在投票頁的「受邀者」新增或移除對象。",
 		"ruleAudience": {
 			"public": "任何人都能找到並投票。",
-			"unlisted": "只有持有連結的人能找到。",
+			"unlisted": "知道連結的人都能看到並投票。",
 			"invite-only": "只有你邀請的人能看到並投票。所有受邀者都投票後，投票會提前結束。"
 		}
 	},
@@ -560,7 +560,7 @@
 			"invite-only": "僅限受邀者"
 		},
 		"audienceMeta": {
-			"unlisted": "不公開列出",
+			"unlisted": "僅限連結",
 			"invite-only": "僅限受邀者"
 		},
 		"moreActions": "「{title}」的更多動作",

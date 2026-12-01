@@ -49,6 +49,8 @@ export function DraftList({
 	const stored = useSyncExternalStore(subscribeDrafts, listDrafts, () => null);
 	// While a deleted row folds, the list it folds out of; storage already holds the delete
 	const [folding, setFolding] = useState<PollDraft[] | null>(null);
+	// Only the latest delete's fold ends folding, so an earlier one can't cut a later row short
+	const latestFold = useRef(0);
 	const drafts = folding ?? stored;
 	const [resuming, setResuming] = useState<PollDraft | null>(null);
 	// Drafts live only in this browser, so a delete can't be taken back
@@ -157,7 +159,10 @@ export function DraftList({
 									setJustDeleted(true);
 									setFolding(drafts);
 									deleteDraft(deleting.id);
-									void foldAway(foldingRow.current, 8).then(() => setFolding(null));
+									const fold = ++latestFold.current;
+									void foldAway(foldingRow.current, 8).then(() => {
+										if (fold === latestFold.current) setFolding(null);
+									});
 								}
 								setDeleting(null);
 							}}
