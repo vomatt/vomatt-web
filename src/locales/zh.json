@@ -330,6 +330,11 @@
 		"editTitle": "編輯投票",
 		"editSubtitle": "投票開始前都可以編輯。",
 		"removeOption": "移除選項",
+		"moveOption": "移動選項",
+		"moveOptionHint": "按下可上移或下移，也可用上下方向鍵。",
+		"moveUp": "上移",
+		"moveDown": "下移",
+		"optionMoved": "已移到第 {position} 個，共 {count} 個。",
 		"opensLabel": "開始時間",
 		"opensHint": "留空則立即開始。",
 		"endsLabel": "結束並公開結果",
@@ -344,13 +349,13 @@
 			"nobody": "沒有人",
 			"nobodyHint": "包括你在內都看不到，只顯示總數。",
 			"owner": "只有我",
-			"ownerHint": "只有你能看到誰選了哪個選項，其他人看得到總數。",
+			"ownerHint": "只有你能看到誰選了哪個選項，其他人看得到總數。如果有人匿名投票，就不會顯示每個人的選擇。",
 			"signed-in": "所有登入的使用者",
-			"signed-inHint": "每位登入的使用者都能看到誰選了什麼。",
+			"signed-inHint": "每位登入的使用者都能看到誰選了什麼。如果有人匿名投票，就不會顯示每個人的選擇。",
 			"invited": "所有受邀者",
-			"invitedHint": "所有受邀者都能看到誰選了什麼。",
+			"invitedHint": "所有受邀者都能看到誰選了什麼。如果有人匿名投票，就不會顯示每個人的選擇。",
 			"community": "只有 {name} 的管理團隊",
-			"communityHint": "{name} 的擁有者、管理員和分析師能看到誰選了哪個選項，其他人看得到總數。"
+			"communityHint": "{name} 的擁有者、管理員和分析師能看到誰選了哪個選項，其他人看得到總數。如果有人匿名投票，就不會顯示每個人的選擇。"
 		},
 		"visibilityNote": "投票者投票前會先看到這個設定。",
 		"publish": "發布投票",
@@ -361,6 +366,7 @@
 		"errors": {
 			"titleRequired": "請輸入問題。",
 			"titleTooLong": "問題請勿超過 200 個字元。",
+			"descriptionTooLong": "背景說明請勿超過 1,000 個字元。",
 			"optionRequired": "請填寫每個選項。",
 			"optionDuplicate": "每個選項都必須不同。",
 			"endRequired": "請選擇結束時間。",
@@ -394,12 +400,12 @@
 		"audienceLabel": "誰能看到並投票？",
 		"audienceOption": {
 			"public": "所有人",
-			"unlisted": "不公開列出",
+			"unlisted": "知道連結的人",
 			"invite-only": "僅限受邀者"
 		},
 		"audienceHint": {
 			"public": "會出現在動態、探索與搜尋中，任何人都能投票。",
-			"unlisted": "不會出現在任何列表，持有連結的人都能投票。",
+			"unlisted": "不會出現在動態、探索與搜尋中，知道連結的人都能看到並投票。",
 			"invite-only": "只有你邀請的人能看到並投票。"
 		},
 		"audienceNote": "投票開始後就不能再更改。",
@@ -408,7 +414,7 @@
 		"inviteesManaged": "請在投票頁的「受邀者」新增或移除對象。",
 		"ruleAudience": {
 			"public": "任何人都能找到並投票。",
-			"unlisted": "只有持有連結的人能找到。",
+			"unlisted": "知道連結的人都能看到並投票。",
 			"invite-only": "只有你邀請的人能看到並投票。所有受邀者都投票後，投票會提前結束。"
 		}
 	},
@@ -448,6 +454,7 @@
 			"switchAccount": "切換帳號"
 		},
 		"vote": "投票",
+		"pickOption": "請先選一個選項",
 		"changeHint": "選擇其他選項即可更改你的投票。",
 		"updateVote": "更新投票",
 		"updatingHint": "將取代你投給「{option}」的票。",
@@ -457,7 +464,6 @@
 		"withdraw": "撤回",
 		"keep": "保留",
 		"yourVoteShort": "你的選擇",
-		"yourVoteCaption": "你投給了「{option}」。",
 		"revealHint": "投票結束後才會公開結果",
 		"sealed": "已密封至 {date}",
 		"sealedShort": "已密封",
@@ -471,6 +477,10 @@
 		"comments": "{count} 則留言",
 		"comment": "1 則留言",
 		"share": "分享",
+		"showQr": "顯示 QR code",
+		"qrHint": "掃描即可開啟這個投票。",
+		"qrLabel": "這個投票連結的 QR code",
+		"copyLink": "複製連結",
 		"like": "喜歡",
 		"liked": "已喜歡",
 		"likeFailed": "無法喜歡這個投票，請再試一次。",
@@ -498,7 +508,7 @@
 		"hideMyName": "隱藏我的名字",
 		"showMyName": "顯示我的名字",
 		"resultsFailed": "無法載入結果。",
-		"won": "「{option}」勝出，共 {count} 人參與決定。",
+		"won": "「{option}」勝出。",
 		"tie": "{options}平手",
 		"and": "與",
 		"noVotes": "沒有人投票",
@@ -515,16 +525,16 @@
 			"ended": "已結束"
 		},
 		"visibility": {
-			"nobody": "結束後，沒有人能看到你選了什麼。",
-			"owner": "結束後，只有發起人能看到你選了什麼。",
-			"signed-in": "結束後，所有登入的使用者都能看到你選了什麼。",
-			"invited": "結束後，所有受邀者都能看到你選了什麼。",
-			"community": "結束後，{name} 的擁有者、管理員和分析師能看到你選了什麼。"
+			"nobody": "結束後，沒有人看得到你的選擇。",
+			"owner": "結束後，只有發起人看得到你的選擇。",
+			"signed-in": "結束後，登入的使用者都看得到你的選擇。",
+			"invited": "結束後，所有受邀者都看得到你的選擇。",
+			"community": "結束後，{name} 的擁有者、管理員和分析師看得到你的選擇。"
 		},
 		"edit": "編輯",
 		"keepPoll": "保留投票",
 		"discuss": "討論",
-		"votersHint": "點選選項查看誰投了它",
+		"votersHint": "點選選項查看誰投了票",
 		"voters": "投票者",
 		"votersHidden": "這個投票的投票者名單已隱藏，以保護匿名投票，或是依照投票的公開設定。",
 		"votersTruncated": "這裡只能列出前 {count} 位投票者。",
@@ -550,7 +560,7 @@
 			"invite-only": "僅限受邀者"
 		},
 		"audienceMeta": {
-			"unlisted": "不公開列出",
+			"unlisted": "僅限連結",
 			"invite-only": "僅限受邀者"
 		},
 		"moreActions": "「{title}」的更多動作",

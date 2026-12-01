@@ -107,7 +107,10 @@
 	--tide-tint: oklch(0.963 0.018 184);
 	--tide-line: oklch(0.834 0.075 185);
 	--tide-foreground: oklch(0.439 0.073 186);
-	--highlight-tint: oklch(0.977 0.050 114.6);
+	/* Volt's hue, a touch greener: at this lightness a yellower hue reads as cream, not lime */
+	--highlight-tint: oklch(0.966 0.065 123);
+	/* The flash on a linked comment: a soft ink tint, since Volt means "yours" and is never a notification */
+	--target-tint: oklch(0.945 0.022 258);
 	/* The line around the viewer's own option (chosen ballot row, their result row): ink by day, deep Volt by night */
 	--chosen-line: var(--foreground);
 	/* The create action: ink with a Volt icon on light, a Volt button on dark */
@@ -159,7 +162,8 @@
 		--tabbar-space: calc(64px + env(safe-area-inset-bottom));
 	}
 	:root:has([data-mobile-header]) {
-		--header-height: 56px;
+		/* The installed app runs under the status bar (viewport-fit=cover); the Header pads it back out */
+		--header-height: calc(56px + env(safe-area-inset-top));
 	}
 }
 
@@ -185,6 +189,13 @@ html:has([data-sticky-bar='explore'][data-sticky-bar]) {
 	scroll-padding-top: calc(var(--header-height) + 64px + 1.5rem);
 	@media (width >= 48rem) {
 		scroll-padding-top: calc(112px + 1.5rem);
+	}
+}
+/* A back bar or a Settings page's title row, sticky from md only: on phones the way back is in the Header */
+html:has([data-sticky-bar='back'][data-sticky-bar]) {
+	scroll-padding-top: var(--header-height);
+	@media (width >= 48rem) {
+		scroll-padding-top: calc(44px + 1.5rem);
 	}
 }
 /* Home's pill bar, sticky from md only. The repeated attribute matches the generic rule's specificity, so this one, coming later, wins */
@@ -226,9 +237,11 @@ html:has([data-sticky-bar='feed'][data-sticky-bar]) {
 	--field: oklch(0.26 0.012 265);
 	--highlight: oklch(0.86 0.15 118);
 	--highlight-foreground: oklch(0.155 0.012 265);
-	--highlight-tint: oklch(0.255 0.028 118);
-	/* An off-white line would be the loudest edge on the card; deep Volt keeps it in the tint's family, 4.4:1 on it */
-	--chosen-line: oklch(0.62 0.11 118);
+	/* Low chroma and a greener hue: dark yellow-green at mid chroma reads as khaki */
+	--highlight-tint: oklch(0.25 0.03 135);
+	--target-tint: oklch(0.30 0.035 258);
+	/* An off-white line would be the loudest edge on the card; a saturated deep Volt keeps it in the tint's family without going olive */
+	--chosen-line: oklch(0.70 0.15 121);
 	--tide: oklch(0.74 0.09 185);
 	--tide-tint: oklch(0.235 0.016 190);
 	--tide-line: oklch(0.34 0.03 185);
@@ -336,6 +349,7 @@ html:has([data-sticky-bar='feed'][data-sticky-bar]) {
 	--color-highlight: var(--highlight);
 	--color-highlight-foreground: var(--highlight-foreground);
 	--color-highlight-tint: var(--highlight-tint);
+	--color-target-tint: var(--target-tint);
 	--color-chosen-line: var(--chosen-line);
 	--color-tide: var(--tide);
 	--color-tide-tint: var(--tide-tint);
@@ -421,11 +435,13 @@ html:has([data-sticky-bar='feed'][data-sticky-bar]) {
 		text-wrap-style: pretty;
 	}
 
-	/* Controls draw their own pressed state, so no gray tap flash under it */
+	/* Controls draw their own pressed state, so no gray tap flash under it. They never double-tap
+	   zoom either, so a quick second tap (the TabBar, a vote) is a tap, not a zoom */
 	button,
 	[role='button'],
 	a {
 		-webkit-tap-highlight-color: transparent;
+		touch-action: manipulation;
 	}
 }
 
@@ -471,9 +487,15 @@ html:has([data-sticky-bar='feed'][data-sticky-bar]) {
 /* A card's confirm row on phones (the Ballot's Vote or Update vote once an option is picked): held above the TabBar
    while the card's options are on screen, so the pick never leaves its confirmation off-screen. Card-colored, and
    20px past its sides to the card's edges like follow-header; the padding reaches into the card's own bottom padding
-   (the margin gives it back, so nothing moves), and once stuck it fades into the options scrolling under it */
+   (the margin gives it back, so nothing moves), and once stuck it fades into the options scrolling under it.
+   Not on a short screen (200% zoom): the Header, this row and the TabBar would leave too little room to read an option */
 @utility follow-tabbar {
 	@media (width < 48rem) {
+		& > [data-sticky-fade] {
+			display: none;
+		}
+	}
+	@media (width < 48rem) and (height >= 30rem) {
 		position: sticky;
 		bottom: var(--tabbar-space);
 		z-index: 20;
@@ -485,6 +507,7 @@ html:has([data-sticky-bar='feed'][data-sticky-bar]) {
 			1.25rem 0 var(--card);
 		container-type: scroll-state;
 		& > [data-sticky-fade] {
+			display: block;
 			position: absolute;
 			inset-inline: 0;
 			bottom: 100%;
@@ -544,22 +567,4 @@ html:has([data-sticky-bar='feed'][data-sticky-bar]) {
 /* Every avatar's circle: 32px unless a size goes beside it, with a 1px line so it sits on any surface */
 @utility avatar-frame {
 	@apply size-8 shrink-0 rounded-full border border-border;
-}
-
-@layer utilities {
-
-	/* Chrome, Safari and Opera */
-	.no-scrollbar::-webkit-scrollbar {
-		display: none;
-	}
-
-	/* IE and Edge */
-	.no-scrollbar {
-		-ms-overflow-style: none;
-	}
-
-	/* Firefox */
-	.no-scrollbar {
-		scrollbar-width: none;
-	}
 }

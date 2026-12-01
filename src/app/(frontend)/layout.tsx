@@ -2,6 +2,7 @@ import '@/styles/global.css';
 
 import type { SanityImageSource } from '@sanity/image-url';
 import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Viewport } from 'next';
 import { Geist } from 'next/font/google';
 import { headers } from 'next/headers';
@@ -23,15 +24,21 @@ import { htmlLang } from '@/i18n-config';
 import { getServerMessages } from '@/lib/getServerLocale';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { buildShareImageUrl, imageBuilder } from '@/sanity/lib/image';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 
 // Server Actions run under the page's limit, and vomatt-api can take over 10s
 // (Vercel's old default) on a cold start. A limit below that kills the action
 // after the API has already used the sign-in code or sent a new one.
 export const maxDuration = 60;
 
-// Without cover, iOS reports env(safe-area-inset-*) as 0 and the TabBar sits on the home indicator
-export const viewport: Viewport = { viewportFit: 'cover' };
+export const viewport: Viewport = {
+	// Without cover, iOS reports env(safe-area-inset-*) as 0 and the TabBar sits on the home indicator
+	viewportFit: 'cover',
+	// The installed app's bars follow the theme: `background` in each (the manifest names only the light one)
+	themeColor: [
+		{ media: '(prefers-color-scheme: light)', color: '#f2f3f5' },
+		{ media: '(prefers-color-scheme: dark)', color: '#0a0c11' },
+	],
+};
 
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' });
 

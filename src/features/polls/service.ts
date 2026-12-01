@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidateTag, updateTag } from 'next/cache';
+import { refresh, revalidateTag, updateTag } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 
@@ -54,7 +54,6 @@ function toRequestBody(input: PollInput) {
 		options: input.options.map((option, i) => ({ text: option.text, displayOrder: i })),
 		startTime: input.startTime,
 		endTime: input.endTime,
-		allowMultipleChoices: false,
 		voterVisibility: toApiVoterVisibility(input.voterVisibility),
 		audience: input.audience && toApiAudience(input.audience),
 		tagIds: input.tagIds,
@@ -342,7 +341,7 @@ export async function getResults(pollId: string): Promise<ActionResult<PollResul
  * The Poll's cached copy (what guests see) is fresh on the next view.
  * Revalidating also evicts the browser's back/forward cache, so going back to a
  * list shows the new Turnout and comment count, and makes the action's response
- * re-render the current route. Ballots and Comments leave the shared lists to
+ * re-render the current route. Ballots, Comments, likes and bookmarks leave the shared lists to
  * their 30s revalidate (expiring them on every vote would make the next guest
  * wait for a full uncached list); owner changes (`lists: true`) also expire them,
  * so an edited, ended or deleted poll doesn't linger in Explore, profiles and
@@ -384,12 +383,12 @@ export async function retractBallot(pollId: string): Promise<ActionResult> {
 /** Where a Poll's link was shared, as the API names it. */
 export type ShareChannel = 'COPY_LINK' | 'NATIVE' | 'LINE' | 'FACEBOOK' | 'X' | 'THREADS' | 'OTHER';
 
+const ShareResult = z.object({ shareCount: z.number().int() });
+
 /**
  * Counts a signed-in user's share of a Poll (once per user and Poll; a repeat
  * keeps the first channel). Signed-out viewers aren't counted: they get a 401 failure.
  */
-const ShareResult = z.object({ shareCount: z.number().int() });
-
 export async function sharePoll(pollId: string, channel: ShareChannel): Promise<ActionResult<number>> {
 	return attempt(async () => {
 		const result = await apiClient(`/votes/${encodeURIComponent(pollId)}/share`, {
@@ -604,6 +603,7 @@ export async function reportPoll(voteId: string, report: ReportPollRequest): Pro
 export async function bookmarkPoll(voteId: string): Promise<ActionResult> {
 	return attempt(async () => {
 		await apiClient(`/votes/${encodeURIComponent(voteId)}/bookmark`, { method: 'PUT' });
+		invalidatePoll(voteId);
 	});
 }
 
@@ -611,6 +611,7 @@ export async function bookmarkPoll(voteId: string): Promise<ActionResult> {
 export async function unbookmarkPoll(voteId: string): Promise<ActionResult> {
 	return attempt(async () => {
 		await apiClient(`/votes/${encodeURIComponent(voteId)}/bookmark`, { method: 'DELETE' });
+		invalidatePoll(voteId);
 	});
 }
 
@@ -618,6 +619,7 @@ export async function unbookmarkPoll(voteId: string): Promise<ActionResult> {
 export async function likePoll(voteId: string): Promise<ActionResult> {
 	return attempt(async () => {
 		await apiClient(`/votes/${encodeURIComponent(voteId)}/like`, { method: 'PUT' });
+		invalidatePoll(voteId);
 	});
 }
 
@@ -625,6 +627,7 @@ export async function likePoll(voteId: string): Promise<ActionResult> {
 export async function unlikePoll(voteId: string): Promise<ActionResult> {
 	return attempt(async () => {
 		await apiClient(`/votes/${encodeURIComponent(voteId)}/like`, { method: 'DELETE' });
+		invalidatePoll(voteId);
 	});
 }
 
@@ -637,6 +640,8 @@ export async function getFollowedTags(): Promise<ActionResult<TagDto[]>> {
 export async function followTag(tagId: string): Promise<ActionResult> {
 	return attempt(async () => {
 		await apiClient(`/tags/${encodeURIComponent(tagId)}/follow`, { method: 'PUT' });
+		// Nothing shared is cached per viewer, but pages the browser kept still show the old button
+		refresh();
 	});
 }
 
@@ -644,5 +649,6 @@ export async function followTag(tagId: string): Promise<ActionResult> {
 export async function unfollowTag(tagId: string): Promise<ActionResult> {
 	return attempt(async () => {
 		await apiClient(`/tags/${encodeURIComponent(tagId)}/follow`, { method: 'DELETE' });
+		refresh();
 	});
 }

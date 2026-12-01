@@ -16,7 +16,7 @@ import { drag, FAR_ENOUGH } from '../../helpers/pull';
 
 jest.mock('@/contexts/LanguageContext', () => require('../../helpers/mockLanguage'));
 const mockRefresh = jest.fn();
-jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), refresh: mockRefresh }) }));
+jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => ({ replace: jest.fn(), refresh: mockRefresh }) }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 jest.mock('@/lib/api/services/users', () => ({ editProfile: jest.fn(), updateVisibility: jest.fn() }));
 const mockGetBookmarked = jest.fn();
@@ -473,7 +473,7 @@ describe('OwnProfileView', () => {
 
 		await userEvent.click(screen.getByRole('button', { name: 'More actions for Poll i' }));
 		const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
-		expect(items).toEqual(['End poll now…', 'Invitees', 'Share']);
+		expect(items).toEqual(['End poll now…', 'Invitees', 'Share', 'Show QR code']);
 	});
 
 	it('puts the unread dot right after the title, not at either edge of the row', () => {

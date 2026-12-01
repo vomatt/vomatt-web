@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -22,10 +21,9 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { ArrowUpRight, Check, ChevronRight } from '@/components/ui/SvgIcons';
+import { ArrowUpRight, ChevronRight } from '@/components/ui/SvgIcons';
 import { Switch } from '@/components/ui/Switch';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { PhoneBindDialog } from '@/features/account/PhoneBindDialog';
 import { isSettingPublic, VISIBILITY_SETTINGS } from '@/features/account/visibility';
 import { UpgradeButton } from '@/features/billing/UpgradeButton';
 import { CommunityAccountsCard } from '@/features/communities/CommunityAccountsCard';
@@ -48,6 +46,7 @@ import { aboutHref } from '@/lib/aboutSite';
 import { apiErrorText } from '@/lib/api/error-text';
 import { signout } from '@/lib/api/services/auth';
 import { deleteMyAccount, editProfile } from '@/lib/api/services/users';
+import { settle } from '@/lib/api/settle';
 import { countText } from '@/lib/count';
 import { cn, wrapRowText } from '@/lib/utils';
 import type { CommunityQuota, MyProfile } from '@/types/user';
@@ -103,7 +102,7 @@ export default function AccountSettings({
 
 	const toggleAnonymousDefault = async (value: boolean) => {
 		setAnonymousDefault(value);
-		const result = await editProfile({ anonymousBallotByDefault: value });
+		const result = await settle(editProfile({ anonymousBallotByDefault: value }));
 		if (result.ok) {
 			savedAnonymousDefault.current = value;
 			setAnnouncement(t(value ? 'account.anonymousDefaultOn' : 'account.anonymousDefaultOff'));
@@ -219,7 +218,6 @@ export default function AccountSettings({
 							{t('account.signOut')}
 						</Button>
 					</div>
-					<PhoneRow profile={profile} />
 					<div className={cn(rowClassName, 'flex-col items-stretch')}>
 						<PasskeysPanel />
 					</div>
@@ -331,51 +329,6 @@ function CreateCommunityRow({ profile: { plan, communityQuota: quota } }: { prof
 	);
 }
 
-/** The account's phone number: add one, verify one, or show it as verified. */
-function PhoneRow({ profile }: { profile: MyProfile }) {
-	const { t } = useLanguage();
-	const router = useRouter();
-	const [open, setOpen] = useState(false);
-	const phone = profile.phoneNumber;
-	return (
-		<div className={cn(rowClassName, 'flex-wrap')}>
-			<RowText
-				title={t('phoneBind.rowTitle')}
-				body={
-					!phone ? (
-						t('phoneBind.rowBodyNone')
-					) : (
-						<span className="inline-flex flex-wrap items-center gap-x-2">
-							<span className="tabular-nums wrap-anywhere">{phone}</span>
-							{profile.phoneVerified && (
-								<span className="inline-flex items-center gap-1 text-foreground">
-									<Check aria-hidden className="size-3.5" />
-									{t('phoneBind.verified')}
-								</span>
-							)}
-						</span>
-					)
-				}
-			/>
-			{!profile.phoneVerified && (
-				<Button variant="outline" size="md" onClick={() => setOpen(true)}>
-					{t(phone ? 'phoneBind.verify' : 'phoneBind.add')}
-				</Button>
-			)}
-			<PhoneBindDialog
-				open={open}
-				onOpenChange={setOpen}
-				defaultPhone={phone}
-				onVerified={() => {
-					setOpen(false);
-					toast.success(t('phoneBind.done'));
-					router.refresh();
-				}}
-			/>
-		</div>
-	);
-}
-
 /**
  * How many devices the user is signed in on; null until loaded or when they couldn't be. Fetched on
  * each visit rather than with the page, so it neither holds the page up nor comes back stale with
@@ -385,7 +338,7 @@ function useDeviceCount() {
 	const [count, setCount] = useState<number | null>(null);
 	useEffect(() => {
 		let ignore = false;
-		getSessions().then((result) => {
+		settle(getSessions()).then((result) => {
 			if (!ignore && result.ok) setCount(result.data.length);
 		});
 		return () => {
@@ -411,7 +364,7 @@ function NotificationSwitches({
 	const toggle = async (key: keyof NotificationPreferences, value: boolean, name: string) => {
 		setPreferences((current) => ({ ...current, [key]: value }));
 		setSavingKey(key, true);
-		const result = await updateNotificationPreferences({ [key]: value });
+		const result = await settle(updateNotificationPreferences({ [key]: value }));
 		setSavingKey(key, false);
 		if (result.ok) {
 			// Only this switch: another one may still be saving
@@ -548,7 +501,7 @@ function DeleteAccount({ username }: { username: string }) {
 		}
 		setIsDeleting(true);
 		// Only returns on failure; success redirects
-		const result = await deleteMyAccount();
+		const result = await settle(deleteMyAccount());
 		setIsDeleting(false);
 		const key = result.errorCode && DELETE_ERROR_KEYS[result.errorCode];
 		const lastOwner = result.errorCode === 'community.last_owner';

@@ -7,6 +7,7 @@ import { Poll } from '@/features/polls/schema';
 import { META_GAP } from '@/lib/rich';
 
 import { keepGaps } from '../../helpers/keepGaps';
+import { leavePage, reload } from '../../helpers/reload';
 
 jest.mock('next/link', () => {
 	return function MockLink({ children, href }: { children: React.ReactNode; href: string }) {
@@ -17,12 +18,15 @@ jest.mock('next/link', () => {
 jest.mock('@/contexts/LanguageContext', () => require('../../helpers/mockLanguage'));
 
 const mockReplace = jest.fn();
-jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: mockReplace, refresh: jest.fn() }) }));
+jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => ({ replace: mockReplace, refresh: jest.fn() }) }));
 
 jest.mock('sonner', () => {
 	const toast = Object.assign(jest.fn(), { error: jest.fn(), success: jest.fn() });
 	return { toast };
 });
+
+const mockTrack = jest.fn();
+jest.mock('@vercel/analytics', () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
 
 const mockCastBallot = jest.fn();
 const mockRetractBallot = jest.fn();
@@ -39,6 +43,7 @@ const mockUnbookmarkPoll = jest.fn();
 const mockReportPoll = jest.fn();
 const mockLikePoll = jest.fn();
 const mockUnlikePoll = jest.fn();
+const mockSharePoll = jest.fn();
 
 jest.mock('@/features/blocks/service', () => ({ blockUser: jest.fn() }));
 jest.mock('@/features/polls/service', () => ({
@@ -57,6 +62,7 @@ jest.mock('@/features/polls/service', () => ({
 	reportPoll: (...args: any[]) => mockReportPoll(...args),
 	likePoll: (...args: any[]) => mockLikePoll(...args),
 	unlikePoll: (...args: any[]) => mockUnlikePoll(...args),
+	sharePoll: (...args: any[]) => mockSharePoll(...args),
 }));
 
 // Exposes the layoutId that motion would use to fly the highlight between elements
@@ -82,11 +88,12 @@ jest.mock('@/features/polls/components/VoterList', () => {
 });
 
 jest.mock('@/components/auth/AuthDialog', () => ({
-	AuthDialog: ({ open, onAuthSuccess }: any) => {
+	AuthDialog: ({ open, onOpenChange, onAuthSuccess }: any) => {
 		if (!open) return null;
 		return (
 			<div data-testid="auth-dialog">
 				<button onClick={onAuthSuccess}>Mock Auth Success</button>
+				<button onClick={() => onOpenChange(false)}>Mock Auth Cancel</button>
 			</div>
 		);
 	},
@@ -144,6 +151,7 @@ const announcement = () => {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	sessionStorage.clear();
 	mockCastBallot.mockResolvedValue({ ok: true });
 	mockRetractBallot.mockResolvedValue({ ok: true });
 	mockGetMyBallot.mockResolvedValue(null);
@@ -223,14 +231,14 @@ describe('PollCard state A: Open, no Ballot', () => {
 		render(<PollCard poll={openPoll} />);
 		expect(screen.getByText('128 voted')).toBeInTheDocument();
 		expect(screen.getByText('Results are revealed when the poll ends')).toBeVisible();
-		expect(screen.getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeInTheDocument();
 		expect(screen.getByText(/^Sealed until /)).not.toBeVisible();
 		expect(screen.queryByText(/%/)).not.toBeInTheDocument();
 	});
 
 	it('says before voting who will see the name, with Hide my name beside it', () => {
 		render(<PollCard poll={{ ...openPoll, voterVisibility: 'signed-in' }} viewerId="user-voter" />);
-		expect(screen.getByText('After it ends, anyone signed in can see what you chose.')).toBeInTheDocument();
+		expect(screen.getByText('After it ends, anyone signed in sees your choice.')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Hide my name' })).toBeInTheDocument();
 		expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 	});
@@ -243,7 +251,7 @@ describe('PollCard state A: Open, no Ballot', () => {
 			/>
 		);
 		expect(
-			screen.getByText('After it ends, Tower B’s owners, admins and analysts can see what you chose.')
+			screen.getByText('After it ends, Tower B’s owners, admins and analysts see your choice.')
 		).toBeInTheDocument();
 	});
 
@@ -293,14 +301,14 @@ describe('PollCard state A: Open, no Ballot', () => {
 
 	it('disables Vote until an option is selected', () => {
 		render(<PollCard poll={openPoll} viewerId="user-voter" />);
-		expect(screen.getByRole('button', { name: 'Vote' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeDisabled();
 		fireEvent.click(screen.getByLabelText('Friday'));
 		expect(screen.getByRole('button', { name: 'Vote' })).toBeEnabled();
 	});
 
 	it('holds Vote above the TabBar on phones once an option is picked, and not before', () => {
 		render(<PollCard poll={openPoll} viewerId="user-voter" />);
-		expect(screen.getByRole('button', { name: 'Vote' }).closest('.follow-tabbar')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Pick an option' }).closest('.follow-tabbar')).toBeNull();
 		fireEvent.click(screen.getByLabelText('Friday'));
 		expect(screen.getByRole('button', { name: 'Vote' }).closest('.follow-tabbar')).not.toBeNull();
 	});
@@ -326,7 +334,7 @@ describe('PollCard state B: Open, has Ballot', () => {
 		expect(await screen.findByText('Voted')).toBeInTheDocument();
 	});
 
-	it('holds the Voted pill\'s room after the status chip before the vote, and fills it on voting', async () => {
+	it('holds the Voted pill\'s room before the status chip, in reading order, and fills it on voting', async () => {
 		const { container } = render(<PollCard poll={openPoll} viewerId="user-voter" />);
 		const space = container.querySelector('[data-label="Voted"]');
 		expect(space).toBeInTheDocument();
@@ -334,7 +342,13 @@ describe('PollCard state B: Open, has Ballot', () => {
 		const pill = await screen.findByText('Voted');
 		expect(pill.parentElement).toBe(space?.parentElement);
 		const chip = screen.getByText(/^Ends/);
-		expect(chip.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(chip.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+	});
+
+	it('shows the Voted pill only where the card is wide enough for it beside the status chip', () => {
+		const { container } = render(<PollCard poll={openPoll} viewerId="user-voter" />);
+		const slot = container.querySelector('[data-label="Voted"]')?.parentElement;
+		expect(slot).toHaveClass('hidden', '@md:grid');
 	});
 
 	it('keeps the vote and Turnout when the poll is saved after voting', async () => {
@@ -410,6 +424,15 @@ describe('PollCard state B: Open, has Ballot', () => {
 		expect(mark('Sunday')).toBe('rest');
 	});
 
+	it('presses the stamp in on a pick, and draws a vote already cast still', () => {
+		render(<PollCard poll={{ ...openPoll, myOptionId: 'opt-sun' }} viewerId="user-voter" />);
+		const stamp = (option: string) =>
+			screen.getByLabelText(option).closest('label')!.querySelector<HTMLElement>('[data-state] > span')!;
+		expect(stamp('Sunday').style.opacity).toBe('1');
+		fireEvent.click(screen.getByLabelText('Friday'));
+		expect(stamp('Friday').style.opacity).toBe('0');
+	});
+
 	it('keeps every option choosable after a vote is cast, with no pill on the rows', () => {
 		render(<PollCard poll={{ ...openPoll, myOptionId: 'opt-sun' }} viewerId="user-voter" />);
 		expect(screen.getByLabelText('Friday')).toBeEnabled();
@@ -421,11 +444,40 @@ describe('PollCard state B: Open, has Ballot', () => {
 			<PollCard poll={{ ...openPoll, myOptionId: 'opt-sun', myBallotAnonymous: false }} viewerId="user-voter" />
 		);
 		expect(screen.getByText(/^Sealed until /)).toBeVisible();
-		expect(screen.getByText('After it ends, only the poll owner can see what you chose.')).toBeVisible();
+		expect(screen.getByText('After it ends, only the owner sees your choice.')).toBeVisible();
 		expect(screen.getByRole('button', { name: 'Hide my name' })).toBeInTheDocument();
 		expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Withdraw vote' })).toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: /Change vote/ })).not.toBeInTheDocument();
+	});
+
+	it('records a saved first vote, and a replaced one as a change', async () => {
+		const { unmount } = render(<PollCard poll={openPoll} viewerId="user-voter" />);
+		vote('Saturday');
+		expect(mockTrack).not.toHaveBeenCalled();
+		await waitFor(() => expect(mockTrack).toHaveBeenCalledWith('vote_cast', { change: false }));
+		unmount();
+
+		render(<PollCard poll={{ ...openPoll, myOptionId: 'opt-sun' }} viewerId="user-voter" />);
+		fireEvent.click(screen.getByLabelText(/Friday/));
+		fireEvent.click(screen.getByRole('button', { name: 'Update vote' }));
+		await waitFor(() => expect(mockTrack).toHaveBeenLastCalledWith('vote_cast', { change: true }));
+		expect(mockTrack).toHaveBeenCalledTimes(2);
+	});
+
+	it('records no vote when the cast fails or the vote is withdrawn', async () => {
+		mockCastBallot.mockResolvedValue({ ok: false, message: 'down' });
+		const { unmount } = render(<PollCard poll={openPoll} viewerId="user-voter" />);
+		vote('Saturday');
+		await waitFor(() => expect(toast.error).toHaveBeenCalled());
+		unmount();
+
+		render(<PollCard poll={{ ...openPoll, myOptionId: 'opt-sun' }} viewerId="user-voter" />);
+		fireEvent.click(screen.getByRole('button', { name: 'Withdraw vote' }));
+		fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Withdraw' }));
+		await waitFor(() => expect(mockRetractBallot).toHaveBeenCalled());
+		await act(async () => {});
+		expect(mockTrack).not.toHaveBeenCalled();
 	});
 
 	it('replaces the Ballot without changing Turnout', async () => {
@@ -529,7 +581,7 @@ describe('PollCard state B: Open, has Ballot', () => {
 		expect(container.querySelector('[aria-busy]')).not.toBeNull();
 		await waitFor(() => expect(container.querySelector('[aria-busy]')).toBeNull());
 		// The vote is rolled back like any failed request
-		expect(screen.getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeInTheDocument();
 		expect(screen.getByText('128 voted')).toBeInTheDocument();
 	});
 
@@ -590,7 +642,7 @@ describe('PollCard state B: Open, has Ballot', () => {
 			data: { ...openPoll, myOptionId: 'opt-fri', myBallotAnonymous: false },
 		});
 		render(<PollCard poll={openPoll} viewerId="user-voter" />);
-		const line = 'After it ends, only the poll owner can see what you chose.';
+		const line = 'After it ends, only the owner sees your choice.';
 		expect(screen.getByText(line)).toBeVisible();
 
 		vote('Friday');
@@ -628,7 +680,7 @@ describe('PollCard state B: Open, has Ballot', () => {
 				viewerId="user-voter"
 			/>
 		);
-		expect(screen.queryByText(/can see what you chose/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/sees? your choice/)).not.toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Hide my name' })).not.toBeInTheDocument();
 	});
 
@@ -677,7 +729,7 @@ describe('PollCard state B: Open, has Ballot', () => {
 		rerender(<PollCard poll={{ ...voted, commentCount: 1 }} viewerId="user-voter" isPage />);
 
 		expect(screen.getByLabelText('Sunday')).not.toBeChecked();
-		expect(screen.getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeInTheDocument();
 	});
 
 	it('folds the Seal to a row on a later visit', () => {
@@ -738,7 +790,7 @@ describe('PollCard state B: Open, has Ballot', () => {
 	it('lets a result\'s option break anywhere, so one long word never runs under its count', async () => {
 		render(<PollCard poll={endedPoll} viewerId="user-voter" />);
 		await waitFor(() => expect(screen.getByText('62 votes, 48%')).toBeInTheDocument());
-		expect(screen.getByText('Sunday')).toHaveClass('wrap-anywhere');
+		for (const name of screen.getAllByText('Sunday')) expect(name).toHaveClass('wrap-anywhere');
 	});
 
 	it('shows the final percentages at once when the card loads already ended, without counting up', async () => {
@@ -783,14 +835,14 @@ describe('PollCard: the end passes while it is on screen', () => {
 			},
 		});
 		render(<PollCard poll={closing} viewerId="user-voter" />);
-		expect(screen.getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeInTheDocument();
 		expect(screen.getByText('Ends in 2m')).toBeInTheDocument();
 
 		await act(async () => {
 			jest.advanceTimersByTime(MINUTE);
 		});
 		// Still open: no counts before the end
-		expect(screen.getByRole('button', { name: 'Vote' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeInTheDocument();
 		expect(mockGetResults).not.toHaveBeenCalled();
 
 		await act(async () => {
@@ -927,12 +979,12 @@ describe('PollCard Audience', () => {
 			/>
 		);
 		expect(screen.getByText(`128 voted${META_GAP}invite only`, keepGaps)).toBeInTheDocument();
-		expect(screen.getByText('After it ends, everyone invited can see what you chose.')).toBeInTheDocument();
+		expect(screen.getByText('After it ends, everyone invited sees your choice.')).toBeInTheDocument();
 	});
 
 	it('marks an Unlisted Poll after its Turnout', () => {
 		render(<PollCard poll={{ ...openPoll, audience: 'unlisted' }} viewerId="user-voter" />);
-		expect(screen.getByText(`128 voted${META_GAP}unlisted`, keepGaps)).toBeInTheDocument();
+		expect(screen.getByText(`128 voted${META_GAP}link only`, keepGaps)).toBeInTheDocument();
 	});
 
 	it('says nothing for a Public Poll', () => {
@@ -963,26 +1015,41 @@ describe('PollCard state D: Ended', () => {
 		expect(screen.getByText('29 votes, 22%')).toBeInTheDocument();
 		expect(screen.getByText('62 votes, 48%')).toBeInTheDocument();
 		expect(screen.getByText('your vote')).toBeInTheDocument();
-		expect(within(screen.getByText('Sunday').closest('li')!).getByRole('img', { name: 'Elected' })).toBeInTheDocument();
+		expect(within(screen.getAllByText('Sunday').find((el) => el.closest('li'))!.closest('li')!).getByRole('img', { name: 'Elected' })).toBeInTheDocument();
 		expect(screen.getAllByRole('img', { name: 'Elected' })).toHaveLength(1);
-		expect(screen.getByText('“Saturday” was your vote.')).toBeInTheDocument();
 		expect(screen.queryByRole('radio')).not.toBeInTheDocument();
 	});
 
-	it('tells a viewer who didn’t vote how many people decided', () => {
+	it('tells a viewer who voted who won, as it tells everyone else', () => {
+		render(<PollCard poll={{ ...endedPoll, myOptionId: 'opt-sat' }} viewerId="user-voter" />);
+		expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent?.startsWith('“Sunday” won.') === true)).toBeInTheDocument();
+	});
+
+	it('draws the viewer’s “your vote” pill still on a poll that loads ended', () => {
+		render(<PollCard poll={{ ...endedPoll, myOptionId: 'opt-sat' }} viewerId="user-voter" />);
+		expect(screen.getByText('your vote').style.opacity).toBe('1');
+	});
+
+	it('tells a viewer who didn’t vote who won', () => {
 		render(<PollCard poll={endedPoll} viewerId="user-voter" />);
-		expect(screen.getByText('“Sunday” won. 129 people decided this.')).toBeInTheDocument();
+		expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent?.startsWith('“Sunday” won.') === true)).toBeInTheDocument();
 		expect(screen.queryByText('your vote')).not.toBeInTheDocument();
 	});
 
-	it('says one person in the singular', () => {
+	it('sets the winning option in bold in the caption', () => {
+		render(<PollCard poll={endedPoll} viewerId="user-voter" />);
+		const name = within(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent?.startsWith('“Sunday” won.') === true)).getByText('Sunday');
+		expect(name.tagName).toBe('STRONG');
+		expect(name).toHaveClass('font-medium');
+	});
+
+	it('says one vote in the singular', () => {
 		const single: Poll = {
 			...endedPoll,
 			participantCount: 1,
 			options: endedPoll.options.map((o) => ({ ...o, votes: o.id === 'opt-fri' ? 1 : 0 })),
 		};
 		render(<PollCard poll={single} />);
-		expect(screen.getByText('“Friday” won. 1 person decided this.')).toBeInTheDocument();
 		expect(screen.getByText('1 vote, 100%')).toBeInTheDocument();
 	});
 
@@ -1106,6 +1173,12 @@ describe('PollCard state D: Ended', () => {
 		await waitFor(() => expect(mockGetPoll).toHaveBeenCalledWith('poll-1'));
 		expect(await screen.findByText("Couldn’t load the results.")).toBeInTheDocument();
 	});
+	it('says the results couldn’t load when the request itself fails', async () => {
+		mockGetResults.mockRejectedValue(new Error('network'));
+		const { participantCount, ...sealedEnded } = { ...endedPoll, options: openPoll.options };
+		render(<PollCard poll={sealedEnded} />);
+		expect(await screen.findByText('Couldn’t load the results.')).toBeInTheDocument();
+	});
 });
 
 describe('PollCard: Ended but sealed until revealAt', () => {
@@ -1176,6 +1249,105 @@ describe('PollCard signed-out visitor', () => {
 
 		expect(mockCastBallot).toHaveBeenCalledWith('poll-1', 'opt-sun', undefined);
 		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+	});
+
+	it('after a reload mid sign-in, picks the held option again and reopens sign-in, then casts it', async () => {
+		const { unmount } = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await reload(unmount);
+
+		render(<PollCard poll={openPoll} />);
+		expect(screen.getByLabelText(/Sunday/)).toBeChecked();
+		expect(screen.getByTestId('auth-dialog')).toBeInTheDocument();
+		await act(async () => {
+			fireEvent.click(screen.getByText('Mock Auth Success'));
+		});
+		expect(mockCastBallot).toHaveBeenCalledWith('poll-1', 'opt-sun', undefined);
+	});
+
+	it('casts a held vote once, not again on the next reload', async () => {
+		const first = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await act(async () => {
+			fireEvent.click(screen.getByText('Mock Auth Success'));
+		});
+		await reload(first.unmount);
+
+		render(<PollCard poll={openPoll} />);
+		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+		expect(mockCastBallot).toHaveBeenCalledTimes(1);
+	});
+
+	it('lets a held vote go when sign-in is cancelled', async () => {
+		const { unmount } = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		fireEvent.click(screen.getByText('Mock Auth Cancel'));
+		await reload(unmount);
+
+		render(<PollCard poll={openPoll} />);
+		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+		expect(screen.getByLabelText(/Sunday/)).not.toBeChecked();
+	});
+
+	it('holds a vote for its own poll only', async () => {
+		const { unmount } = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await reload(unmount);
+
+		render(<PollCard poll={{ ...openPoll, id: 'poll-2' }} />);
+		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+	});
+
+	it('lets a held vote go when the guest leaves the page mid sign-in', async () => {
+		const { unmount } = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await leavePage(unmount);
+
+		render(<PollCard poll={openPoll} />);
+		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+		expect(screen.getByLabelText(/Sunday/)).not.toBeChecked();
+	});
+
+	it('gives someone who signed in another way the held pick to confirm, and casts nothing', async () => {
+		const { unmount } = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await reload(unmount);
+
+		render(<PollCard poll={openPoll} viewerId="user-voter" />);
+		expect(screen.getByLabelText(/Sunday/)).toBeChecked();
+		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+		expect(mockCastBallot).not.toHaveBeenCalled();
+	});
+
+	it('lets a held vote go when the viewer already voted another way, so it never comes back', async () => {
+		const first = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await reload(first.unmount);
+
+		const second = render(<PollCard poll={{ ...openPoll, myOptionId: 'opt-sat' }} viewerId="user-voter" />);
+		await reload(second.unmount);
+
+		render(<PollCard poll={openPoll} viewerId="user-voter" />);
+		expect(screen.getByLabelText(/Sunday/)).not.toBeChecked();
+		expect(mockCastBallot).not.toHaveBeenCalled();
+	});
+
+	it('lets a held vote go 15 minutes after the tap, however often the page reloads', async () => {
+		const start = Date.now();
+		const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+		const first = render(<PollCard poll={openPoll} />);
+		vote('Sunday');
+		await reload(first.unmount);
+
+		now.mockReturnValue(start + 10 * 60_000);
+		const second = render(<PollCard poll={openPoll} />);
+		expect(screen.getByTestId('auth-dialog')).toBeInTheDocument();
+		await reload(second.unmount);
+
+		now.mockReturnValue(start + 16 * 60_000);
+		render(<PollCard poll={openPoll} />);
+		expect(screen.queryByTestId('auth-dialog')).not.toBeInTheDocument();
+		now.mockRestore();
 	});
 
 	it('after sign-in, counts Turnout against a Ballot cast elsewhere and keeps the new vote', async () => {
@@ -1257,18 +1429,63 @@ describe('PollCard signed-out visitor', () => {
 		expect(mockBookmarkPoll).not.toHaveBeenCalled();
 	});
 
-	it('offers Report to everyone but the owner', () => {
+	const openMenu = async () => {
+		fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+		return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+	};
+
+	it('offers the QR code to everyone, and Report to everyone but the owner', async () => {
 		const { unmount } = render(<PollCard poll={openPoll} viewerId="user-1" />);
-		expect(screen.queryByRole('button', { name: 'More options' })).not.toBeInTheDocument();
+		expect(await openMenu()).toEqual(['Show QR code']);
 		unmount();
 		render(<PollCard poll={openPoll} viewerId="user-voter" />);
-		expect(screen.getByRole('button', { name: 'More options' })).toBeInTheDocument();
+		expect(await openMenu()).toEqual(['Show QR code', 'Report poll']);
+	});
+
+	it("shows the poll's QR code with its title and a way to copy the link", async () => {
+		mockSharePoll.mockResolvedValue({ ok: true, data: 1 });
+		const writeText = jest.fn().mockResolvedValue(undefined);
+		Object.assign(navigator, { clipboard: { writeText } });
+		render(<PollCard poll={openPoll} />);
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Show QR code' }));
+
+		const dialog = await screen.findByRole('dialog', { name: openPoll.title });
+		expect(mockTrack.mock.calls).toEqual([['poll_shared', { channel: 'QR' }]]);
+		expect(within(dialog).getByRole('img', { name: 'QR code for this poll’s link' })).toBeInTheDocument();
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Copy link' }));
+		await waitFor(() => expect(toast).toHaveBeenCalledWith('Link copied'));
+		expect(writeText).toHaveBeenCalledWith(`http://localhost/poll/${openPoll.id}`);
+		expect(mockSharePoll).toHaveBeenCalledWith(openPoll.id, 'COPY_LINK');
+		expect(mockTrack).toHaveBeenLastCalledWith('poll_shared', { channel: 'COPY_LINK' });
+	});
+
+	it('records a share from the native sheet once it is sent, not when it is dismissed', async () => {
+		mockSharePoll.mockResolvedValue({ ok: true, data: 1 });
+		const share = jest.fn().mockRejectedValueOnce(new DOMException('dismissed', 'AbortError')).mockResolvedValue(undefined);
+		Object.assign(navigator, { share });
+		render(<PollCard poll={openPoll} />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+		await act(async () => {});
+		expect(mockTrack).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+		await waitFor(() => expect(mockTrack.mock.calls).toEqual([['poll_shared', { channel: 'NATIVE' }]]));
+		Reflect.deleteProperty(navigator, 'share');
 	});
 
 	it('leads Comments down to the discussion on the poll page', () => {
 		render(<PollCard poll={{ ...openPoll, commentCount: 3 }} isPage />);
 		expect(screen.getByRole('link', { name: '3 comments' })).toHaveAttribute('href', '#discussion');
 		expect(mockGetComments).not.toHaveBeenCalled();
+	});
+
+	it('shows the comment count alone on phones, still naming the link in full', () => {
+		render(<PollCard poll={{ ...openPoll, commentCount: 3 }} />);
+		const link = screen.getByRole('link', { name: '3 comments' });
+		expect(within(link).getByText('3')).toHaveClass('md:hidden');
+		expect(within(link).getByText('3')).toHaveAttribute('aria-hidden');
+		expect(within(link).getByText('3 comments')).toHaveClass('max-md:hidden');
 	});
 
 	it('leads from a feed card to the poll page discussion instead of unfolding it', () => {

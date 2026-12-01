@@ -1,7 +1,7 @@
 'use client';
 
 import { useAnimate, useReducedMotion } from 'motion/react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
 import {
 	AlertDialog,
@@ -22,6 +22,7 @@ import { useHydrated } from '@/hooks/useHydrated';
 import { cn } from '@/lib/utils';
 
 import { formatFromNow } from '../format';
+import { holdVote, releaseHeldVote, takeHeldVote } from '../heldVote';
 import type { BallotState } from '../hooks/useBallot';
 import type { Poll } from '../schema';
 import { type PollStatus, revealTime, visibilityLevel } from '../status';
@@ -32,7 +33,9 @@ type BallotProps = {
 	poll: Poll;
 	status: Exclude<PollStatus, 'ended'>;
 	ballot: BallotState;
-	requireAuth: (action: () => void) => void;
+	requireAuth: (action: () => void, onCancel?: () => void, resume?: boolean) => void;
+	/** Signed in, here or on the page: a held vote then only comes back picked, for them to confirm. */
+	isAuthed: boolean;
 	isOwner: boolean;
 	/** Acting as a community account, which never votes: the options show, but can't be picked. */
 	isActing: boolean;
@@ -51,6 +54,7 @@ export function Ballot({
 	status,
 	ballot,
 	requireAuth,
+	isAuthed,
 	isOwner,
 	isActing,
 }: BallotProps) {
@@ -89,7 +93,10 @@ export function Ballot({
 	// One id per Ballot, not per Poll: the feed card and the Poll page each have a Ballot for the same Poll,
 	// and a shared layoutId flies the highlight from one to the other on navigation
 	const highlightId = useId();
-	const creatorName = accountName({ username: poll.creatorUsername, displayName: poll.creatorDisplayName });
+	const creatorName = accountName({
+		username: poll.creatorUsername,
+		displayName: poll.creatorDisplayName,
+	});
 	// Nobody else sees the voter list on a 'nobody' Poll, or on an 'owner' one its owner votes on: nothing to hide from.
 	// A community account never votes, so it has no name to hide
 	const canHideName =
@@ -123,12 +130,13 @@ export function Ballot({
 		setMode({ kind: 'sealed' });
 	};
 
-	const castSelected = () => {
-		if (!selected) return;
+	/** Casts once signed in; a guest signs in first. `resume` reopens sign-in at the code step a reload interrupted. */
+	const requestCast = (optionId: string, resume?: boolean) =>
 		requireAuth(async () => {
+			releaseHeldVote();
 			// A small tap on phones, like the ballot hitting the bottom of the box
 			navigator.vibrate?.(12);
-			const outcome = await ballot.cast(selected);
+			const outcome = await ballot.cast(optionId);
 			if (outcome === 'saved') {
 				setMode({ kind: 'sealed' });
 				setCasts((count) => count + 1);
@@ -138,8 +146,30 @@ export function Ballot({
 			} else if (outcome === 'failed') {
 				shake();
 			}
-		});
+		}, releaseHeldVote, resume);
+
+	const castSelected = () => {
+		if (!selected) return;
+		// Held until it is cast, so a guest whose page reloads during sign-in finds it waiting
+		holdVote(poll.id, selected);
+		requestCast(selected);
 	};
+
+	// Back from a reload mid sign-in: pick the held option again and pick sign-in up where it was. Not held again,
+	// so its window still runs from the first tap. Someone who signed in another way meanwhile gets the pick to
+	// confirm, never a vote cast for them
+	const resumeHeldVote = useEffectEvent(() => {
+		const optionId = takeHeldVote(poll.id);
+		if (!optionId) return;
+		if (view !== 'vote' || myOptionId || !poll.options.some((option) => option.id === optionId)) {
+			releaseHeldVote();
+			return;
+		}
+		setSelected(optionId);
+		if (isAuthed) releaseHeldVote();
+		else requestCast(optionId, true);
+	});
+	useEffect(() => resumeHeldVote(), []);
 
 	const withdraw = async () => {
 		withdrew.current = true;
@@ -168,7 +198,7 @@ export function Ballot({
 	);
 
 	const opensHint = (
-		<p className="flex min-h-11 items-center text-body-4 text-muted-foreground">
+		<p className="flex min-h-11 items-center text-caption-1 text-muted-foreground">
 			{isHydrated &&
 				t('poll.opensHint', {
 					distance: formatFromNow(poll.startTime, currentLanguage),
@@ -188,20 +218,33 @@ export function Ballot({
 
 	const panes: Record<Pane, React.ReactNode> = {
 		vote: (
+			// On phones Vote spans the card with the hint centered above it, in reading order; from md they share one row
 			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-					<p className="flex min-w-0 items-center gap-2.5 text-body-4 leading-5 text-tide-foreground">
-						<Lock aria-hidden className="size-[18px] shrink-0 text-tide" />
-						{t('poll.revealHint')}
-					</p>
-					<Button
-						disabled={isPending || !selected}
-						loading={pendingAction === 'vote'}
-						loadingIcon={<BallotBoxIcon className="size-4" />}
-						onClick={castSelected}
-						className="ml-auto min-w-[132px]"
-					>
-						{t('poll.vote')}
-					</Button>
+				<p className="flex min-w-0 items-center gap-2.5 text-caption-1 leading-5 text-tide-foreground max-md:w-full max-md:justify-center">
+					<Lock aria-hidden className="size-[18px] shrink-0 text-tide" />
+					{t('poll.revealHint')}
+				</p>
+				<Button
+					disabled={isPending || !selected}
+					loading={pendingAction === 'vote'}
+					loadingIcon={<BallotBoxIcon className="size-4" />}
+					onClick={castSelected}
+					className="ml-auto min-w-[132px] max-md:w-full"
+				>
+					{/* Until an option is picked the button says what it is waiting for. Both labels hold the width, so
+						    picking never resizes it or moves its edge */}
+					<span className="grid justify-items-center *:col-start-1 *:row-start-1">
+						<span>
+							{selected || isPending ? t('poll.vote') : t('poll.pickOption')}
+						</span>
+						<span aria-hidden className="invisible">
+							{t('poll.vote')}
+						</span>
+						<span aria-hidden className="invisible">
+							{t('poll.pickOption')}
+						</span>
+					</span>
+				</Button>
 			</div>
 		),
 		sealed: (
@@ -211,15 +254,19 @@ export function Ballot({
 		),
 		updating: (
 			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:flex-nowrap">
-				<p className="flex min-w-0 items-center gap-2.5 text-body-4 leading-5 text-muted-foreground">
+				<p className="flex min-w-0 items-center gap-2.5 text-caption-1 leading-5 text-muted-foreground">
 					<RefreshIcon className="size-[18px] shrink-0 text-input" />
-					{/* Sized by the longest option, in full: before a vote there is nothing to replace, so a line that
-					    grew with the option would make the card taller once it is the vote */}
+					{/* Sized by the longest option, up to two lines: before a vote there is nothing to replace, so a line that
+					    grew with the option would make the card taller once it is the vote; past two lines a long option
+					    would leave a blank band above the Vote row */}
 					<span className="grid min-w-0">
-						<span className="col-start-1 row-start-1">
+						<span className="col-start-1 row-start-1 line-clamp-2">
 							{t('poll.updatingHint', { option: replacingText })}
 						</span>
-						<span aria-hidden className="invisible col-start-1 row-start-1">
+						<span
+							aria-hidden
+							className="invisible col-start-1 row-start-1 line-clamp-2"
+						>
 							{t('poll.updatingHint', { option: longestOptionText })}
 						</span>
 					</span>
@@ -248,7 +295,7 @@ export function Ballot({
 	};
 
 	return (
-		<div className="flex flex-col gap-4 md:gap-5">
+		<div className="flex flex-col gap-2 md:gap-5">
 			{/* A form of its own keeps these radios out of any other copy's group: while the page streams in,
 			    a second copy of the card can be in the document, and checking one would uncheck the other */}
 			<form onSubmit={(event) => event.preventDefault()}>
@@ -264,13 +311,13 @@ export function Ballot({
 					{poll.options.map((option) => {
 						// The user's own vote stays in this state after switching; the community has none
 						const isSelected = !isActing && selected === option.id;
-						// The check waits for the cast to land, so it never shows on a vote that rolls back
+						// The voted state waits for the cast to land, so it never shows on a vote that rolls back
 						const isCast = option.id === savedOptionId;
 						return (
 							<label
 								key={option.id}
 								className={cn(
-									'relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl border border-border bg-card px-5 py-2.5 text-body-2 font-medium transition-colors',
+									'relative flex min-h-13 cursor-pointer items-center gap-3.5 rounded-xl border border-border bg-card px-5 py-2.5 text-body-3 font-medium transition-colors',
 									'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
 									// Raised so the highlight slides over the other options, not under the ones after it
 									isSelected
@@ -294,10 +341,18 @@ export function Ballot({
 									onChange={() => choose(option.id)}
 									className="peer sr-only"
 								/>
-								<BallotMark
-									state={isSelected ? (isCast ? 'voted' : 'selected') : 'rest'}
-								/>
-								<span className="relative min-w-0 flex-1 wrap-anywhere">
+								{isSelected ? (
+									<BallotMark
+										state={isCast ? 'voted' : 'selected'}
+										seed={option.id}
+									/>
+								) : (
+									<BallotMark state="rest" />
+								)}
+								<span
+									dir="auto"
+									className="relative min-w-0 flex-1 wrap-anywhere"
+								>
 									{option.text}
 								</span>
 							</label>
@@ -306,22 +361,18 @@ export function Ballot({
 				</fieldset>
 			</form>
 
-			{view === 'acting' || view === 'scheduled' ? (
-				<div className="border-t border-border pt-4 md:pt-5">
-					{view === 'acting' ? (
-						<div className="flex flex-col gap-3">
-							{isScheduled && opensHint}
-							<CommunityCantVote />
-						</div>
-					) : (
-						opensHint
-					)}
+			{view === 'acting' ? (
+				<div className="flex flex-col gap-3">
+					{isScheduled && opensHint}
+					<CommunityCantVote />
 				</div>
+			) : view === 'scheduled' ? (
+				opensHint
 			) : (
 				// The name line rides in the sticky confirm row too: on phones it stays in view while Vote does
 				<div
 					className={cn(
-						'flex flex-col gap-4 md:gap-5',
+						'flex flex-col gap-4 md:gap-5 pt-2 md:pt-0',
 						awaitsConfirm && 'follow-tabbar'
 					)}
 				>
@@ -334,7 +385,9 @@ export function Ballot({
 							status={
 								anonymous
 									? t('poll.anonymousHidden')
-									: t(`poll.visibility.${visibilityLevel(poll)}`, { name: creatorName })
+									: t(`poll.visibility.${visibilityLevel(poll)}`, {
+											name: creatorName,
+										})
 							}
 							isPending={isPending}
 							onToggle={() => setAnonymous(!anonymous)}
@@ -353,17 +406,17 @@ export function Ballot({
 										visibility: active ? 'visible' : 'hidden',
 										opacity: active ? 1 : 0,
 									}}
-									// Each fills the cell, divider on top and content centered under it: the divider holds still
-									// through every state, and a shorter pane splits its spare room above and below its row
-									// instead of opening a gap under the line (from md, Vote sits where Withdraw vote will be)
-									className="col-start-1 row-start-1 flex flex-col justify-center border-t border-border pt-4 motion-safe:transition-[opacity,visibility] motion-safe:duration-200 md:pt-5"
+									// Each fills the cell with its content centered: a shorter pane splits its spare room above
+									// and below its row (from md, Vote sits where Withdraw vote will be)
+									className="col-start-1 row-start-1 flex flex-col justify-center motion-safe:transition-[opacity,visibility] motion-safe:duration-200"
 								>
 									{panes[pane]}
 								</div>
 							);
 						})}
 					</div>
-					{/* Only the phone's sticky row draws it, out of the flow; from md it would be an empty item taking a gap */}
+					{/* Only the phone's sticky row draws it, out of the flow; elsewhere follow-tabbar hides it (from md, md:hidden),
+					    since it would be an empty item taking a gap */}
 					{awaitsConfirm && (
 						<span data-sticky-fade aria-hidden className="md:hidden" />
 					)}
@@ -415,7 +468,8 @@ function NameLine({
 	className,
 }: NameLineProps) {
 	const { t } = useLanguage();
-	const Icon = hidden ? EyeOff : Eye;
+	// The icon shows what the button does, not where the name stands now
+	const Icon = hidden ? Eye : EyeOff;
 	return (
 		<div
 			className={cn(
@@ -423,7 +477,6 @@ function NameLine({
 				className
 			)}
 		>
-			<Icon aria-hidden className="size-4 shrink-0 text-tide" />
 			<p role="status" className="min-w-0 flex-1">
 				{status}
 			</p>
@@ -436,6 +489,11 @@ function NameLine({
 				onClick={() => !isPending && onToggle()}
 				className="shrink-0 text-foreground"
 			>
+				<Icon
+					aria-hidden
+					data-icon="inline-start"
+					className="size-4 text-tide"
+				/>
 				{hidden ? t('poll.showMyName') : t('poll.hideMyName')}
 			</Button>
 		</div>

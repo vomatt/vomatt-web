@@ -11,8 +11,26 @@ import { Poll } from '@/features/polls/schema';
 import { createPoll, updatePoll } from '@/features/polls/service';
 
 jest.mock('@/contexts/LanguageContext', () => require('../../helpers/mockLanguage'));
+// jsdom has no layout for Reorder to measure, so a button stands in for a drag past the next option
+jest.mock('motion/react', () => {
+	const actual = jest.requireActual('motion/react');
+	const { createElement } = jest.requireActual('react');
+	return {
+		...actual,
+		Reorder: {
+			Group: ({ values, onReorder, children, className }: any) =>
+				createElement(
+					'div',
+					{ className },
+					createElement('button', { type: 'button', onClick: () => onReorder([values[1], values[0], ...values.slice(2)]) }, 'Drag option 1 down'),
+					children
+				),
+			Item: ({ children, onDragStart }: any) => createElement('div', { onDragStart }, children),
+		},
+	};
+});
 const mockPush = jest.fn();
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => ({ push: mockPush }) }));
 jest.mock('sonner', () => ({ toast: Object.assign(jest.fn(), { error: jest.fn() }) }));
 jest.mock('@/features/polls/service', () => ({
 	createPoll: jest.fn(),
@@ -30,6 +48,8 @@ MotionGlobalConfig.skipAnimations = true;
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MotionProvider });
 
 const mockCreatePoll = createPoll as jest.Mock;
+const mockTrack = jest.fn();
+jest.mock('@vercel/analytics', () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
 const mockUpdatePoll = updatePoll as jest.Mock;
 
 const TRIGGER = <button>Create Poll</button>;
@@ -61,6 +81,8 @@ async function toReview() {
 beforeEach(() => {
 	jest.clearAllMocks();
 	localStorage.clear();
+	// Drafts are cached per change; tell the store storage was cleared
+	window.dispatchEvent(new StorageEvent('storage', { key: null }));
 	mockCreatePoll.mockResolvedValue({ ok: true, data: {} });
 	mockUpdatePoll.mockResolvedValue({ ok: true, data: {} });
 	mockGetGroups.mockResolvedValue({
@@ -117,6 +139,22 @@ describe('PollCreator', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Add context (optional)' }));
 		expect(screen.getByLabelText(/Context/)).toBeInTheDocument();
 		await waitFor(() => expect(screen.getByLabelText(/Context/)).toHaveFocus());
+	});
+
+	it('rejects context past 1,000 characters and says why', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(screen.getByRole('button', { name: 'Add context (optional)' }));
+		const context = screen.getByLabelText(/Context/);
+		expect(context).toHaveAttribute('maxLength', '1000');
+		// A pasted or saved text can still be longer than the field allows
+		fireEvent.change(context, { target: { value: 'a'.repeat(1001) } });
+		expect(screen.getByText('1001/1000')).toBeInTheDocument();
+		review();
+		expect(await screen.findByText('Keep the context to 1,000 characters.')).toBeInTheDocument();
+		expect(context).toHaveAttribute('aria-invalid', 'true');
+		expect(screen.queryByText('How voters will see it')).not.toBeInTheDocument();
 	});
 
 	it('requires a question before review', async () => {
@@ -232,6 +270,113 @@ describe('PollCreator', () => {
 		} finally {
 			MotionGlobalConfig.skipAnimations = true;
 		}
+	});
+
+	it('publishes an option with a pasted line break as one line', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.change(screen.getByLabelText('Option 1'), { target: { value: 'Keep Lisbon\n (flights booked) ' } });
+		await toReview();
+		publish();
+		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
+		expect(mockCreatePoll.mock.calls[0][0].options[0]).toEqual({ text: 'Keep Lisbon (flights booked)' });
+	});
+
+	it('counts options that differ only by a line break as the same', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.change(screen.getByLabelText('Option 1'), { target: { value: 'Keep\nLisbon' } });
+		fireEvent.change(screen.getByLabelText('Option 2'), { target: { value: 'Keep Lisbon' } });
+		review();
+		expect(await screen.findByText('Each option must be different.')).toBeInTheDocument();
+	});
+
+	it('moves an option down with the arrow keys on its handle and publishes in that order', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.keyDown(screen.getByRole('button', { name: 'Move option 1' }), { key: 'ArrowDown' });
+		expect(screen.getByLabelText('Option 1')).toHaveValue('Option B');
+		expect(screen.getByLabelText('Option 2')).toHaveValue('Option A');
+		await toReview();
+		publish();
+		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
+		expect(mockCreatePoll.mock.calls[0][0].options).toEqual([{ text: 'Option B' }, { text: 'Option A' }]);
+	});
+
+	it('keeps focus on the moved option’s handle and says where it went', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.keyDown(screen.getByRole('button', { name: 'Move option 2' }), { key: 'ArrowUp' });
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Move option 1' })).toHaveFocus());
+		expect(screen.getByRole('status')).toHaveTextContent('Moved to position 1 of 2.');
+	});
+
+	it('publishes the order a drag leaves', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(screen.getByRole('button', { name: 'Drag option 1 down' }));
+		await toReview();
+		publish();
+		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
+		expect(mockCreatePoll.mock.calls[0][0].options).toEqual([{ text: 'Option B' }, { text: 'Option A' }]);
+	});
+
+	it('moves an option from the menu its handle opens, for screen readers without arrow keys', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(screen.getByRole('button', { name: 'Move option 2' }));
+		expect(await screen.findByRole('menuitem', { name: 'Move down' })).toHaveAttribute('aria-disabled', 'true');
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }));
+		expect(screen.getByLabelText('Option 1')).toHaveValue('Option B');
+		expect(screen.getByRole('status')).toHaveTextContent('Moved to position 1 of 2.');
+	});
+
+	it('leaves focus on the moved option’s handle after a move from the menu', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		screen.getByLabelText('Option 2').focus();
+		fireEvent.click(screen.getByRole('button', { name: 'Move option 2' }));
+		fireEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Move option 1' })).toHaveFocus());
+	});
+
+	it('still opens the move menu from the keyboard after a drag', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		const handle = screen.getByRole('button', { name: 'Move option 1' });
+		fireEvent.pointerDown(handle);
+		fireEvent.dragStart(handle);
+		fireEvent.click(screen.getByRole('button', { name: 'Move option 2' }), { detail: 0 });
+		expect(await screen.findByRole('menuitem', { name: 'Move up' })).toBeInTheDocument();
+	});
+
+	it('says where an option went again when a second move lands in the same place', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.keyDown(screen.getByRole('button', { name: 'Move option 1' }), { key: 'ArrowDown' });
+		const first = screen.getByRole('status').textContent;
+		fireEvent.keyDown(screen.getByRole('button', { name: 'Move option 1' }), { key: 'ArrowDown' });
+		expect(screen.getByRole('status').textContent).not.toBe(first);
+	});
+
+	it('leaves the order alone when an end option is moved past the end', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.keyDown(screen.getByRole('button', { name: 'Move option 1' }), { key: 'ArrowUp' });
+		fireEvent.keyDown(screen.getByRole('button', { name: 'Move option 2' }), { key: 'ArrowDown' });
+		expect(screen.getByLabelText('Option 1')).toHaveValue('Option A');
+		expect(screen.getByLabelText('Option 2')).toHaveValue('Option B');
 	});
 
 	it('adds the next option when Return is pressed in the last one', async () => {
@@ -391,7 +536,7 @@ describe('PollCreator', () => {
 		expect(screen.queryByRole('button', { name: 'Only me' })).not.toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Robotics Club’s owners, admins and analysts see who chose each option. Everyone else sees the totals.'
+				'Robotics Club’s owners, admins and analysts see who chose each option. Everyone else sees the totals. If anyone votes anonymously, choices stay hidden.'
 			)
 		).toBeInTheDocument();
 	});
@@ -597,13 +742,14 @@ describe('PollCreator', () => {
 		render(<PollCreator triggerChildren={TRIGGER} />);
 		await openDialog();
 		fillPoll();
-		fireEvent.click(pill('Unlisted'));
-		expect(screen.getByText('Not listed anywhere. Anyone with the link can vote.')).toBeInTheDocument();
+		fireEvent.click(pill('Anyone with the link'));
+		expect(screen.getByText('Not in the feed, Explore or search. Anyone with the link can see it and vote.')).toBeInTheDocument();
 		await toReview();
-		expect(screen.getByText('Only people with the link can find it.')).toBeInTheDocument();
+		expect(screen.getByText('Anyone with the link can see it and vote.')).toBeInTheDocument();
 		publish();
 		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
 		expect(mockCreatePoll.mock.calls[0][0]).toMatchObject({ audience: 'unlisted', invitees: undefined });
+		await waitFor(() => expect(mockTrack.mock.calls).toEqual([['poll_created', { audience: 'unlisted' }]]));
 	});
 
 	it('invites people, emails and Groups to an Invite-only poll', async () => {
@@ -846,6 +992,7 @@ describe('PollCreator', () => {
 			voterVisibility: 'signed-in' as const,
 		};
 		localStorage.setItem('vomatt_poll_drafts', JSON.stringify([{ id: 'd1', savedAt: '', values }]));
+		window.dispatchEvent(new StorageEvent('storage', { key: 'vomatt_poll_drafts' }));
 		const [draft] = listDrafts();
 		render(<PollCreator draft={draft} open onOpenChange={jest.fn()} />);
 

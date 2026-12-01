@@ -1,9 +1,12 @@
 'use client';
 
+import { Menu } from '@base-ui/react/menu';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
 	AnimatePresence,
 	m,
+	Reorder,
+	useDragControls,
 	useIsPresent,
 	useReducedMotion,
 } from 'motion/react';
@@ -11,10 +14,12 @@ import { useRouter } from 'next/navigation';
 import {
 	type FormEvent,
 	type KeyboardEvent,
+	type PointerEvent as ReactPointerEvent,
 	ReactElement,
 	type ReactNode,
 	type RefObject,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -44,22 +49,26 @@ import {
 import { FieldMessage } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
-import { Eye, Lock, Plus, User, Users, X } from '@/components/ui/SvgIcons';
+import { menuItemClassName, menuPopupClassName } from '@/components/ui/menu';
+import { Eye, GripVertical, Lock, Plus, User, Users, X } from '@/components/ui/SvgIcons';
 import { Textarea } from '@/components/ui/Textarea';
 import { TideRule, TideRules } from '@/components/ui/TidePanel';
 import { ENTER, EXIT, Unfold } from '@/components/Unfold';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useActing } from '@/features/communities/ActingProvider';
 import { accountName } from '@/features/communities/schema';
+import { trackEvent } from '@/lib/analytics';
 import { apiErrorText } from '@/lib/api/error-text';
 import { settle } from '@/lib/api/settle';
 import { pollHref } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 
 import { deleteDraft, type PollDraft, saveDraft } from '../../drafts';
 import { joinSentences } from '../../format';
 import {
 	AudienceSchema,
 	type Poll,
+	POLL_DESCRIPTION_MAX,
 	POLL_OPTION_MAX,
 	POLL_OPTIONS_LIMIT,
 	POLL_OPTIONS_MIN,
@@ -88,6 +97,7 @@ import {
 const HOUR = 3600_000;
 // An option's counter shows once its text is this close to the limit
 const OPTION_COUNTER_WITHIN = 20;
+const DESCRIPTION_COUNTER_WITHIN = 100;
 const END_PRESETS = [
 	{ key: '1h', label: 'pollCreator.preset1h', ms: HOUR },
 	{ key: '24h', label: 'pollCreator.preset24h', ms: 24 * HOUR },
@@ -120,6 +130,33 @@ const STEP_FADE = {
 	exit: { opacity: 0, transition: EXIT },
 };
 
+/** An option row that only its handle drags, so touching the field types and scrolls as usual. */
+function OptionItem({
+	value,
+	onDragStart,
+	children,
+}: {
+	value: string;
+	onDragStart: () => void;
+	children: (startDrag: (e: ReactPointerEvent) => void) => ReactNode;
+}) {
+	const controls = useDragControls();
+	return (
+		<Reorder.Item
+			as="div"
+			value={value}
+			dragListener={false}
+			dragControls={controls}
+			// Position only: a full layout animation would stretch the row while it unfolds
+			layout="position"
+			whileDrag={{ scale: 1.02 }}
+			onDragStart={onDragStart}
+		>
+			{children((e) => controls.start(e))}
+		</Reorder.Item>
+	);
+}
+
 /** One step's content; inert while it leaves, since it is laid over the step that replaced it. */
 function StepLayer({ children }: { children: ReactNode }) {
 	const isPresent = useIsPresent();
@@ -132,7 +169,7 @@ function StepLayer({ children }: { children: ReactNode }) {
 
 /**
  * Write everything on one screen, then review it the way voters will see it.
- * Status and times are fixed when entering review; a Closing chip still counts down.
+ * Status and times are fixed when entering review.
  */
 type ReviewSnapshot = {
 	status: PollStatus;
@@ -225,6 +262,12 @@ export function PollCreator({
 	// null is Custom: the end (and opening) times are typed in
 	const [endPreset, setEndPreset] = useState<string | null>(initialPreset);
 	const [showSaveDraftAlert, setShowSaveDraftAlert] = useState(false);
+	const [moveMessage, setMoveMessage] = useState('');
+	// Move up and Move down for the option whose handle was tapped; kept while the menu closes, so it stays put
+	const [moveMenu, setMoveMenu] = useState<{ open: boolean; index: number; anchor: HTMLElement } | null>(null);
+	// A drag ends in a click on its handle, which mustn't open the menu
+	const dragged = useRef(false);
+	const moveHintId = useId();
 
 	const {
 		register,
@@ -242,7 +285,7 @@ export function PollCreator({
 		resolver: zodResolver(pollFormSchema),
 		defaultValues: defaults,
 	});
-	const { fields, append, remove } = useFieldArray({
+	const { fields, append, remove, move, swap } = useFieldArray({
 		control,
 		name: 'options',
 	});
@@ -362,6 +405,7 @@ export function PollCreator({
 				setError('root', { message: apiErrorText(t, result) });
 				return;
 			}
+			if (!isEdit) trackEvent('poll_created', { audience: values.audience });
 			if (draft) deleteDraft(draft.id);
 			toast(t(isEdit ? 'pollCreator.saved' : 'pollCreator.published'));
 			close();
@@ -425,6 +469,29 @@ export function PollCreator({
 				{ message: 'pollCreator.errors.optionRequired' },
 				{ shouldFocus: true }
 			);
+	};
+
+	// Reorder only ever swaps the dragged option with a neighbour
+	const reorderOptions = (order: string[]) => {
+		const at = order.findIndex((id, index) => id !== fields[index].id);
+		if (at !== -1) swap(at, at + 1);
+	};
+
+	const moveOption = (index: number, to: number, handle: HTMLElement) => {
+		if (!fields[to]) return;
+		move(index, to);
+		const message = t('pollCreator.optionMoved', { position: to + 1, count: fields.length });
+		// The same words again aren't read out, so a repeat gets a trailing space
+		setMoveMessage((prev) => (prev === message ? `${message}\u00a0` : message));
+		// React moves the row's nodes, which drops focus from the handle
+		setTimeout(() => handle.focus());
+	};
+
+	const moveOptionByKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+		const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+		if (!step) return;
+		e.preventDefault();
+		moveOption(index, index + step, e.currentTarget);
 	};
 
 	// A typed opening time stays in view even after a preset is picked, since presets count from it
@@ -528,14 +595,15 @@ export function PollCreator({
 									<StepLayer>
 										{review ? (
 											<>
-												<div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+												{/* Drawn as the PollCard: no border, the card's semibold title */}
+												<div className="space-y-4 rounded-2xl bg-card p-4 forced-colors:border sm:p-5">
 													<StatusChip
 														status={review.status}
 														poll={review}
 														time="inline"
 													/>
 													<div className="space-y-2">
-														<p className="text-title-3 text-balance wrap-anywhere">
+														<p className="text-title-2 font-semibold tracking-title text-balance wrap-anywhere">
 															{toSingleLine(title)}
 														</p>
 														{description?.trim() && (
@@ -552,7 +620,7 @@ export function PollCreator({
 															>
 																<BallotMark state="rest" />
 																<span className="min-w-0 flex-1 wrap-anywhere">
-																	{option.text.trim()}
+																	{toSingleLine(option.text)}
 																</span>
 															</li>
 														))}
@@ -636,8 +704,23 @@ export function PollCreator({
 																			'pollCreator.descriptionPlaceholder'
 																		)}
 																		className="min-h-20 resize-none"
+																		maxLength={POLL_DESCRIPTION_MAX}
+																		aria-invalid={!!errors.description}
+																		aria-describedby={errors.description ? 'description-error' : undefined}
 																		{...register('description')}
 																	/>
+																	{/* A pasted or saved text past the limit says so; the counter shows near it */}
+																	{(errors.description ||
+																		description.length > POLL_DESCRIPTION_MAX - DESCRIPTION_COUNTER_WITHIN) && (
+																		<div className="flex items-start justify-between gap-3 text-caption-2 text-muted-foreground">
+																			<FieldMessage
+																				errors={fieldErrors('description-error', [errors.description?.message])}
+																			/>
+																			<span className="shrink-0 tabular-nums">
+																				{description.length}/{POLL_DESCRIPTION_MAX}
+																			</span>
+																		</div>
+																	)}
 																</div>
 															</Unfold>
 														)}
@@ -659,7 +742,8 @@ export function PollCreator({
 														</Button>
 													)}
 
-													<fieldset>
+													{/* min-w-0: a fieldset is min-content wide by default, which a long option would widen past the sheet */}
+													<fieldset className="min-w-0">
 														<legend className={LABEL}>
 															{t('pollCreator.pollOptionsLabel')}
 														</legend>
@@ -673,81 +757,163 @@ export function PollCreator({
 																)}
 															/>
 														</p>
-														<div className="mt-3">
+														<p id={moveHintId} hidden>
+															{t('pollCreator.moveOptionHint')}
+														</p>
+														<p role="status" className="sr-only">
+															{moveMessage}
+														</p>
+														<Reorder.Group
+															as="div"
+															axis="y"
+															values={fields.map((field) => field.id)}
+															onReorder={reorderOptions}
+															className="mt-3"
+														>
 															<AnimatePresence initial={false}>
 																{fields.map((field, index) => (
-																	<Unfold key={field.id}>
-																		{/* The gap is padding inside the fold, so it opens and closes with the row */}
-																		<div className="pb-2">
-																			<div className="relative">
-																				<Input
-																					aria-label={`${t('pollCreator.optionsPlaceholder')} ${index + 1}`}
-																					placeholder={t(
-																						'pollCreator.optionsPlaceholder'
+																	<OptionItem
+																		key={field.id}
+																		value={field.id}
+																		onDragStart={() => {
+																			dragged.current = true;
+																		}}
+																	>
+																		{(startDrag) => (
+																			<Unfold>
+																				{/* The gap is padding inside the fold, so it opens and closes with the row */}
+																				<div className="pb-2">
+																					<div className="relative">
+																						<Button
+																							type="button"
+																							variant="ghost"
+																							size="icon"
+																							aria-label={`${t('pollCreator.moveOption')} ${index + 1}`}
+																							aria-describedby={moveHintId}
+																							aria-haspopup="menu"
+																							aria-expanded={moveMenu?.open && moveMenu.index === index}
+																							onPointerDown={(e) => {
+																								// Keeps an option's keyboard up on a phone, so the sheet doesn't shift under the drag
+																								e.preventDefault();
+																								dragged.current = false;
+																								startDrag(e);
+																							}}
+																							onClick={(e) => {
+																								// A click from the keyboard (detail 0) never ends a drag
+																								if (e.detail === 0 || !dragged.current)
+																									setMoveMenu({ open: true, index, anchor: e.currentTarget });
+																							}}
+																							onKeyDown={(e) => moveOptionByKey(e, index)}
+																							// The browser must not scroll or select while the handle drags
+																							className="absolute top-0.5 left-0.5 cursor-grab touch-none text-muted-foreground select-none hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+																						>
+																							<GripVertical className="size-4" />
+																						</Button>
+																						<Textarea
+																							aria-label={`${t('pollCreator.optionsPlaceholder')} ${index + 1}`}
+																							placeholder={t(
+																								'pollCreator.optionsPlaceholder'
+																							)}
+																							maxLength={POLL_OPTION_MAX}
+																							enterKeyHint="next"
+																							aria-invalid={
+																								!!errors.options?.[index]?.text
+																							}
+																							aria-describedby={optionDescription(
+																								index
+																							)}
+																							{...register(`options.${index}.text`, {
+																								// Before review nothing re-validates as you type, so clear Add option's error here
+																								onChange: () => {
+																									if (!isSubmitted)
+																										clearErrors(`options.${index}.text`);
+																								},
+																							})}
+																							// One line like an input, growing so a long option can be read back in full. Every row
+																							// leaves room for the remove button, so adding a third option moves nothing
+																							rows={1}
+																							className="min-h-12 resize-none py-[11px] pr-12 pl-11"
+																							onKeyDown={(e) => {
+																								// Cmd/Ctrl+Return submits the form; Return that commits IME text (Zhuyin etc.) isn't one
+																								if (!isPlainReturn(e)) return;
+																								// Return moves to the next option, or adds one, instead of submitting
+																								e.preventDefault();
+																								if (index < fields.length - 1)
+																									focusField(
+																										e,
+																										`options.${index + 1}.text`
+																									);
+																								// Like Add option: an empty option gets the focus and says why
+																								else if (fields.length < POLL_OPTIONS_LIMIT)
+																									addOption();
+																							}}
+																						/>
+																						{fields.length > POLL_OPTIONS_MIN && (
+																							<Button
+																								type="button"
+																								variant="ghost"
+																								size="icon"
+																								aria-label={`${t('pollCreator.removeOption')} ${index + 1}`}
+																								onClick={() => {
+																									remove(index);
+																									// The button leaves with its row: keep focus in the list
+																									setTimeout(() =>
+																										setFocus(
+																											`options.${Math.max(index - 1, 0)}.text`
+																										)
+																									);
+																								}}
+																								className="absolute top-0.5 right-0.5 text-muted-foreground duration-150 ease-out-strong animate-in fade-in motion-safe:zoom-in-95 hover:bg-transparent hover:text-destructive"
+																							>
+																								<X className="size-4" />
+																							</Button>
+																						)}
+																					</div>
+																					{(options?.[index]?.text.length ?? 0) > POLL_OPTION_MAX - OPTION_COUNTER_WITHIN && (
+																						<p className="mt-1 text-right text-caption-2 text-muted-foreground tabular-nums">
+																							{options[index].text.length}/{POLL_OPTION_MAX}
+																						</p>
 																					)}
-																					maxLength={POLL_OPTION_MAX}
-																					enterKeyHint="next"
-																					aria-invalid={
-																						!!errors.options?.[index]?.text
-																					}
-																					aria-describedby={optionDescription(
-																						index
-																					)}
-																					{...register(`options.${index}.text`, {
-																						// Before review nothing re-validates as you type, so clear Add option's error here
-																						onChange: () => {
-																							if (!isSubmitted)
-																								clearErrors(`options.${index}.text`);
-																						},
-																					})}
-																					// Every row leaves room for the remove button, so adding a third option moves nothing
-																					className="pr-12"
-																					onKeyDown={(e) => {
-																						// Cmd/Ctrl+Return submits the form; Return that commits IME text (Zhuyin etc.) isn't one
-																						if (!isPlainReturn(e)) return;
-																						// Return moves to the next option, or adds one, instead of submitting
-																						e.preventDefault();
-																						if (index < fields.length - 1)
-																							focusField(
-																								e,
-																								`options.${index + 1}.text`
-																							);
-																						// Like Add option: an empty option gets the focus and says why
-																						else if (fields.length < POLL_OPTIONS_LIMIT)
-																							addOption();
-																					}}
-																				/>
-																				{fields.length > POLL_OPTIONS_MIN && (
-																					<Button
-																						type="button"
-																						variant="ghost"
-																						size="icon"
-																						aria-label={`${t('pollCreator.removeOption')} ${index + 1}`}
-																						onClick={() => {
-																							remove(index);
-																							// The button leaves with its row: keep focus in the list
-																							setTimeout(() =>
-																								setFocus(
-																									`options.${Math.max(index - 1, 0)}.text`
-																								)
-																							);
-																						}}
-																						className="absolute inset-y-0 right-0.5 my-auto text-muted-foreground duration-150 ease-out-strong animate-in fade-in motion-safe:zoom-in-95 hover:bg-transparent hover:text-destructive"
-																					>
-																						<X className="size-4" />
-																					</Button>
-																				)}
-																			</div>
-																			{(options?.[index]?.text.length ?? 0) > POLL_OPTION_MAX - OPTION_COUNTER_WITHIN && (
-																				<p className="mt-1 text-right text-caption-2 text-muted-foreground tabular-nums">
-																					{options[index].text.length}/{POLL_OPTION_MAX}
-																				</p>
-																			)}
-																		</div>
-																	</Unfold>
+																				</div>
+																			</Unfold>
+																		)}
+																	</OptionItem>
 																))}
 															</AnimatePresence>
-														</div>
+														</Reorder.Group>
+														<Menu.Root
+															open={!!moveMenu?.open}
+															onOpenChange={(open) => setMoveMenu((menu) => menu && { ...menu, open })}
+														>
+															<Menu.Portal>
+																<Menu.Positioner
+																	anchor={moveMenu?.anchor}
+																	side="bottom"
+																	align="start"
+																	sideOffset={4}
+																	className="z-50"
+																>
+																	<Menu.Popup
+																		className={menuPopupClassName}
+																		finalFocus={() => moveMenu?.anchor ?? true}
+																	>
+																		{([-1, 1] as const).map((step) => (
+																			<Menu.Item
+																				key={step}
+																				disabled={!moveMenu || !fields[moveMenu.index + step]}
+																				onClick={() =>
+																					moveMenu &&
+																					moveOption(moveMenu.index, moveMenu.index + step, moveMenu.anchor)
+																				}
+																				className={cn(menuItemClassName, 'data-disabled:cursor-default data-disabled:opacity-50')}
+																			>
+																				{t(step < 0 ? 'pollCreator.moveUp' : 'pollCreator.moveDown')}
+																			</Menu.Item>
+																		))}
+																	</Menu.Popup>
+																</Menu.Positioner>
+															</Menu.Portal>
+														</Menu.Root>
 														{fields.length < POLL_OPTIONS_LIMIT && (
 															<Button
 																type="button"

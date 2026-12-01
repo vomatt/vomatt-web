@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { settle } from '@/lib/api/settle';
 import { countText } from '@/lib/count';
 import { EASE_OUT_STRONG } from '@/lib/motion';
-import { META_GAP } from '@/lib/rich';
+import { META_GAP, rich } from '@/lib/rich';
 import { cn } from '@/lib/utils';
 
 import { type ActionResult, isSealed } from '../errors';
@@ -56,7 +57,7 @@ function ElectedStamp({ label, reveal }: { label: string; reveal: boolean }) {
 	);
 }
 
-const ROW_CLASS = 'relative flex min-h-14 w-full items-center gap-3 px-5 py-2.5 text-left';
+const ROW_CLASS = 'relative flex min-h-13 w-full items-center gap-3 px-5 py-2.5 text-left';
 
 /** A plain row, or a button that opens who chose it. */
 function RowContent({ onClick, children }: { onClick?: () => void; children: React.ReactNode }) {
@@ -100,7 +101,7 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 	useEffect(() => {
 		if (!needsFetch) return;
 		let ignore = false;
-		getResults(poll.id).then((result) => {
+		settle(getResults(poll.id)).then((result) => {
 			if (ignore) return;
 			// Still sealed after the refetch means the card's status is wrong; stop loading
 			if (isSealed(result)) onSealed();
@@ -123,7 +124,7 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 		) : (
 			<div className="space-y-2.5" aria-busy>
 				{poll.options.map((option) => (
-					<Skeleton key={option.id} className="h-14 rounded-xl" />
+					<Skeleton key={option.id} className="h-13 rounded-xl" />
 				))}
 			</div>
 		);
@@ -136,18 +137,17 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 		participants === 0 ? 0 : Math.round((votes / participants) * 100);
 
 	const myRow = rows.find((row) => row.id === myOptionId);
-	let caption: string;
-	if (myRow) {
-		// The stamp says who won; the voter hears back what they chose
-		caption = t('poll.yourVoteCaption', { option: myRow.text });
-	} else if (winners.length === 0) {
+	let caption: React.ReactNode;
+	if (winners.length === 0) {
 		caption = t('poll.noVotes');
 	} else if (winners.length > 1) {
 		caption = t('poll.tie', {
 			options: winners.map((row) => row.text).join(t('poll.and')),
 		});
 	} else {
-		caption = countText(t, 'poll.won', participants, currentLanguage, { option: winners[0].text });
+		caption = rich(t('poll.won'), {
+			option: <strong className="font-medium wrap-anywhere">{winners[0].text}</strong>,
+		});
 	}
 
 	return (
@@ -162,7 +162,7 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 						<li
 							key={row.id}
 							className={cn(
-								'relative overflow-hidden rounded-xl text-body-2',
+								'relative overflow-hidden rounded-xl text-body-3',
 								row === myRow ? 'border-[1.5px] border-chosen-line' : 'border border-border'
 							)}
 						>
@@ -180,12 +180,12 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 								{isWinner && <ElectedStamp label={t('poll.elected')} reveal={reveal} />}
 								{/* Words split only when one is wider than the row, so the count keeps its column; where the option and the pill don't fit side by side, the pill wraps under */}
 								<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-									<span className={cn('wrap-anywhere', isWinner && 'font-medium')}>{row.text}</span>
-									{row === myRow && <YourVotePill label={t('poll.yourVoteShort')} />}
+									<span dir="auto" className={cn('wrap-anywhere', isWinner && 'font-medium')}>{row.text}</span>
+									{row === myRow && <YourVotePill label={t('poll.yourVoteShort')} reveal={reveal} />}
 								</span>
 								<span
 									className={cn(
-										'shrink-0 text-right text-body-4 tabular-nums',
+										'shrink-0 text-right text-caption-1 tabular-nums',
 										!isWinner && 'text-muted-foreground'
 									)}
 								>
@@ -202,7 +202,7 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 					);
 				})}
 			</ul>
-			<p className="text-body-4 leading-5 text-muted-foreground">
+			<p className="text-caption-1 leading-5 text-muted-foreground">
 				{caption}
 				{onSelectOption && winners.length > 0 && <span className="block">{t('poll.votersHint')}</span>}
 			</p>
