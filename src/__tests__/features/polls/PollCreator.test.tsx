@@ -536,7 +536,7 @@ describe('PollCreator', () => {
 		expect(screen.queryByRole('button', { name: 'Only me' })).not.toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Robotics Club’s owners, admins and analysts see who chose each option. Everyone else sees the totals.'
+				'Robotics Club’s owners, admins and analysts see who chose each option. Everyone else sees the totals. If anyone votes anonymously, choices stay hidden.'
 			)
 		).toBeInTheDocument();
 	});

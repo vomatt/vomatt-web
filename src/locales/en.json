@@ -357,13 +357,13 @@
 			"nobody": "Nobody",
 			"nobodyHint": "Not even you. Only totals are shown.",
 			"owner": "Only me",
-			"ownerHint": "Only you see who chose each option. Everyone else sees the totals.",
+			"ownerHint": "Only you see who chose each option. Everyone else sees the totals. If anyone votes anonymously, choices stay hidden.",
 			"signed-in": "Everyone signed in",
-			"signed-inHint": "Every signed-in user sees who chose what.",
+			"signed-inHint": "Every signed-in user sees who chose what. If anyone votes anonymously, choices stay hidden.",
 			"invited": "Everyone invited",
-			"invitedHint": "Everyone invited sees who chose what.",
+			"invitedHint": "Everyone invited sees who chose what. If anyone votes anonymously, choices stay hidden.",
 			"community": "Only {name}’s managers",
-			"communityHint": "{name}’s owners, admins and analysts see who chose each option. Everyone else sees the totals."
+			"communityHint": "{name}’s owners, admins and analysts see who chose each option. Everyone else sees the totals. If anyone votes anonymously, choices stay hidden."
 		},
 		"visibilityNote": "Voters are shown this before they vote.",
 		"publish": "Publish poll",
