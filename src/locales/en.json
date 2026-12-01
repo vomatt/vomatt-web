@@ -408,12 +408,12 @@
 		"audienceLabel": "Who can see and vote?",
 		"audienceOption": {
 			"public": "Everyone",
-			"unlisted": "Unlisted",
+			"unlisted": "Anyone with the link",
 			"invite-only": "Invite only"
 		},
 		"audienceHint": {
 			"public": "Listed in the feed, Explore and search. Anyone can vote.",
-			"unlisted": "Not listed anywhere. Anyone with the link can vote.",
+			"unlisted": "Not in the feed, Explore or search. Anyone with the link can see it and vote.",
 			"invite-only": "Only the people you invite can see it and vote."
 		},
 		"audienceNote": "You can’t change this once the poll opens.",
@@ -422,7 +422,7 @@
 		"inviteesManaged": "Add or remove people with Invitees on the poll.",
 		"ruleAudience": {
 			"public": "Anyone can find it and vote.",
-			"unlisted": "Only people with the link can find it.",
+			"unlisted": "Anyone with the link can see it and vote.",
 			"invite-only": "Only the people you invited can see it and vote. The poll ends early once all of them have voted."
 		}
 	},
@@ -571,7 +571,7 @@
 			"invite-only": "Invite only"
 		},
 		"audienceMeta": {
-			"unlisted": "unlisted",
+			"unlisted": "link only",
 			"invite-only": "invite only"
 		},
 		"moreActions": "More actions for {title}",

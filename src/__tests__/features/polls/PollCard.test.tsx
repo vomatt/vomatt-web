@@ -984,7 +984,7 @@ describe('PollCard Audience', () => {
 
 	it('marks an Unlisted Poll after its Turnout', () => {
 		render(<PollCard poll={{ ...openPoll, audience: 'unlisted' }} viewerId="user-voter" />);
-		expect(screen.getByText(`128 voted${META_GAP}unlisted`, keepGaps)).toBeInTheDocument();
+		expect(screen.getByText(`128 voted${META_GAP}link only`, keepGaps)).toBeInTheDocument();
 	});
 
 	it('says nothing for a Public Poll', () => {

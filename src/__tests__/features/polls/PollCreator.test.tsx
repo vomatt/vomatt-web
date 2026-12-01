@@ -742,10 +742,10 @@ describe('PollCreator', () => {
 		render(<PollCreator triggerChildren={TRIGGER} />);
 		await openDialog();
 		fillPoll();
-		fireEvent.click(pill('Unlisted'));
-		expect(screen.getByText('Not listed anywhere. Anyone with the link can vote.')).toBeInTheDocument();
+		fireEvent.click(pill('Anyone with the link'));
+		expect(screen.getByText('Not in the feed, Explore or search. Anyone with the link can see it and vote.')).toBeInTheDocument();
 		await toReview();
-		expect(screen.getByText('Only people with the link can find it.')).toBeInTheDocument();
+		expect(screen.getByText('Anyone with the link can see it and vote.')).toBeInTheDocument();
 		publish();
 		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
 		expect(mockCreatePoll.mock.calls[0][0]).toMatchObject({ audience: 'unlisted', invitees: undefined });
