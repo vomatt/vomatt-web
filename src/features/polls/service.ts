@@ -42,7 +42,7 @@ import {
 	type Voter,
 	VoterSchema,
 } from './schema';
-import { derivePollStatus, holdsBallot, isRevealed } from './status';
+import { derivePollStatus } from './status';
 
 // One Poll the app can't read is left out of a list, not the whole page
 const PollPage = cursorPageSchema(PollSchema, { skipInvalid: true });
@@ -131,23 +131,12 @@ export async function getFollowingFeed(cursor?: string | null, size = 10) {
 }
 
 /**
- * Revealed Ended Polls the viewer voted in, most recently ended first, each with its `unread` flag. An Anonymous
- * Ballot's option is sealed a day after the end, but `myBallotAnonymous` still says there was one.
- * Reads on past pages with no such Poll, so a page comes back empty only at the end.
+ * Polls whose results are out and that the viewer is involved in (created, voted in, invited to, or bookmarked or
+ * commented on before they ended), most recently revealed first, each with its `unread` flag: exactly the Polls
+ * behind their Ended Notifications. The API leaves out Polls still sealed, so no filtering here.
  */
 export async function getResultsInFeed(cursor?: string | null, size = 10): Promise<CursorPage<Poll>> {
-	const { items, nextCursor } = await collectPages(
-		async (pageCursor) => {
-			const page = await getMyPolls('ended', pageCursor, size);
-			// A Poll still sealed past its end (before `revealAt`) has no results in yet
-			const items = page.items.filter(
-				(poll) => holdsBallot(poll) && isRevealed(poll)
-			);
-			return { ...page, items };
-		},
-		{ cursor, maxPages: 5, until: (found) => found.length > 0 }
-	);
-	return { items, nextCursor };
+	return PollPage.parse(await apiClient(`/votes/my/results?${pageParams(cursor, size)}`));
 }
 
 /** Open Polls ending within a day, soonest first, as the viewer: with their Ballots, without people they blocked. */

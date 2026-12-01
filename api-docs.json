@@ -543,6 +543,12 @@
             "nullable" : true,
             "type" : "string"
           },
+          "plan" : {
+            "description" : "Plan: FREE or PRO",
+            "enum" : [ "FREE", "PRO" ],
+            "example" : "FREE",
+            "type" : "string"
+          },
           "roles" : {
             "description" : "Roles: user, moderator, admin",
             "example" : [ "user" ],
@@ -4568,7 +4574,7 @@
             "type" : "string"
           },
           "kind" : {
-            "description" : "RESULT: a Poll you own, hold a Ballot in, are invited to or bookmarked has Ended with at least one Ballot. CANCELLED: an Invite-only Poll you are invited to was Cancelled before it opened. INVITATION: you are invited to a Scheduled or Open Invite-only Poll (replaced by RESULT once it Ends). FOLLOWED: someone followed you. COMMENT: someone commented on your Poll or replied to your Comment. MENTION: someone @mentioned you in a Comment or Reply that is not already your COMMENT. CLOSING_SOON: a Poll you are invited to, or a Public Poll of someone you follow, ends within 24 hours and you hold no Ballot in it. LIKE: someone liked your Comment or Reply. POLL_LIKE: someone liked your Poll. COMMUNITY_INVITATION: a community account invited you (by id or your email address) to join it and waits for your answer (gone once you accept, decline, it is revoked or expires, or you are already a member); not affected by the `invitations` preference. COMMUNITY_LOCKED: a community account you own was locked because your plan no longer covers it and no one chose which to keep by the deadline",
+            "description" : "RESULT: a Poll you own, hold a Ballot in, are invited to, or bookmarked or commented on before it Ended, has its results out and at least one Ballot (the Polls of `GET /api/votes/my/results`). CANCELLED: an Invite-only Poll you are invited to was Cancelled before it opened. INVITATION: you are invited to a Scheduled or Open Invite-only Poll (replaced by RESULT once it Ends). FOLLOWED: someone followed you. COMMENT: someone commented on your Poll or replied to your Comment. MENTION: someone @mentioned you in a Comment or Reply that is not already your COMMENT. CLOSING_SOON: a Poll you are invited to, or a Public Poll of someone you follow, ends within 24 hours and you hold no Ballot in it. LIKE: someone liked your Comment or Reply. POLL_LIKE: someone liked your Poll. COMMUNITY_INVITATION: a community account invited you (by id or your email address) to join it and waits for your answer (gone once you accept, decline, it is revoked or expires, or you are already a member); not affected by the `invitations` preference. COMMUNITY_LOCKED: a community account you own was locked because your plan no longer covers it and no one chose which to keep by the deadline",
             "enum" : [ "RESULT", "CANCELLED", "INVITATION", "FOLLOWED", "COMMENT", "MENTION", "CLOSING_SOON", "LIKE", "POLL_LIKE", "COMMUNITY_INVITATION", "COMMUNITY_LOCKED" ],
             "example" : "COMMENT",
             "type" : "string"
@@ -9630,7 +9636,7 @@
     },
     "/api/admin/users" : {
       "get" : {
-        "description" : "**Auth**: admin (role ADMIN; 403 `common.forbidden` otherwise)\n**Precondition**: caller holds role ADMIN\n**Behavior**: offset page of every account, suspended included, newest first. `q` matches (case-insensitive contains) username, email, phone number, display name, first name, last name or full name (`firstName lastName`, `lastName firstName`, or `lastNamefirstName` with no space); `status` is `active` or `suspended`; `role` is `user`, `moderator` or `admin`. All filters are optional and combine with AND. `page` is 1-based (default 1), `limit` 1-50 (default 20). Items carry masked `email` / `phoneNumber` and no names or birthday: open `GET /api/admin/users/{userId}` for the full record\n**Side effects**: none\n**Errors**:\n- 400 `common.invalid_status`: `status` is neither `active` nor `suspended`\n- 400 `common.validation_failed`: `role` is not `user`, `moderator` or `admin`\n",
+        "description" : "**Auth**: admin (role ADMIN; 403 `common.forbidden` otherwise)\n**Precondition**: caller holds role ADMIN\n**Behavior**: offset page of every account, suspended included, newest first. `q` matches (case-insensitive contains) username, email, phone number, display name, first name, last name or full name (`firstName lastName`, `lastName firstName`, or `lastNamefirstName` with no space); `status` is `active` or `suspended`; `role` is `user`, `moderator` or `admin`; `emailDomain` keeps emails ending in `@` plus that domain (case-insensitive, a leading `@` ignored, so `vomatt.test` matches `a@vomatt.test` but not `a@sub.vomatt.test`); `authMethod` is `email_otp`, `phone_otp`, `google`, `line` or `apple`; `plan` is `FREE` or `PRO` (case-insensitive); `joinedFrom` (inclusive) and `joinedTo` (exclusive) bound the account's creation time; `inactiveDays` (1-3650) keeps accounts that never signed in or last signed in more than that many days ago. All filters are optional and combine with AND. `page` is 1-based (default 1), `limit` 1-50 (default 20). Items carry masked `email` / `phoneNumber` and no names or birthday: open `GET /api/admin/users/{userId}` for the full record\n**Side effects**: none\n**Errors**:\n- 400 `common.invalid_status`: `status` is neither `active` nor `suspended`\n- 400 `common.validation_failed`: `role` is not `user`, `moderator` or `admin`, `authMethod` is not `email_otp`, `phone_otp`, `google`, `line` or `apple`, `plan` is not `FREE` or `PRO`, or `inactiveDays` is outside 1-3650\n- 400 `common.type_mismatch`: `joinedFrom` / `joinedTo` is not an ISO-8601 date-time, or `inactiveDays` is not an integer\n",
         "operationId" : "listUsers",
         "parameters" : [ {
           "description" : "Text matched against username, email, phone number, display name, first name, last name and full name",
@@ -9658,6 +9664,63 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "description" : "Only accounts whose email ends in `@` plus this domain (case-insensitive; a leading `@` is ignored)",
+          "example" : "gmail.com",
+          "in" : "query",
+          "name" : "emailDomain",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only accounts signing in this way: `email_otp`, `phone_otp`, `google`, `line` or `apple`",
+          "example" : "google",
+          "in" : "query",
+          "name" : "authMethod",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only accounts on this plan: `FREE` or `PRO` (case-insensitive)",
+          "example" : "PRO",
+          "in" : "query",
+          "name" : "plan",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Inclusive start, ISO-8601 (URL-encode a `+` offset as `%2B`)",
+          "example" : "2026-10-01T00:00:00Z",
+          "in" : "query",
+          "name" : "joinedFrom",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Exclusive end, ISO-8601 (URL-encode a `+` offset as `%2B`)",
+          "example" : "2026-10-17T00:00:00Z",
+          "in" : "query",
+          "name" : "joinedTo",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only accounts with no sign-in in the last this many days, never-signed-in included (1-3650)",
+          "example" : 90,
+          "in" : "query",
+          "name" : "inactiveDays",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         }, {
           "description" : "Page number, 1-based (default 1)",
@@ -9696,6 +9759,7 @@
                           "id" : "0199c1a2-7b3e-7d4a-9f10-2c5e8a1b3d47",
                           "lastLoginAt" : "2026-10-16T21:04:11+08:00",
                           "phoneNumber" : null,
+                          "plan" : "FREE",
                           "roles" : [ "user" ],
                           "username" : "alice"
                         } ],
@@ -9731,8 +9795,18 @@
                       "success" : false
                     }
                   },
+                  "common.type_mismatch" : {
+                    "description" : "`joinedFrom` / `joinedTo` is not an ISO-8601 date-time, or `inactiveDays` is not an integer",
+                    "value" : {
+                      "data" : null,
+                      "error" : "Invalid parameter format: joinedFrom",
+                      "errorCode" : "common.type_mismatch",
+                      "message" : "Invalid parameter format: joinedFrom",
+                      "success" : false
+                    }
+                  },
                   "common.validation_failed" : {
-                    "description" : "`role` is not `user`, `moderator` or `admin`",
+                    "description" : "`role` is not `user`, `moderator` or `admin`, `authMethod` is not `email_otp`, `phone_otp`, `google`, `line` or `apple`, `plan` is not `FREE` or `PRO`, or `inactiveDays` is outside 1-3650",
                     "value" : {
                       "data" : null,
                       "error" : "Validation failed",
@@ -15867,7 +15941,7 @@
         "tags" : [ "Community Account" ]
       },
       "post" : {
-        "description" : "**Auth**: required (OWNER or ADMIN)\n**Precondition**: the invitee has no unexpired invitation to this community account; the members (OWNERs included) plus unexpired invitations are below the community account's limit: 5, or 10 once any OWNER is on the PRO plan (`community_member_limit_free` / `community_member_limit_pro`, admin-configurable). A user invited both by `userId` and by their address takes two places until they answer. An account already over a lowered limit keeps its members\n**Behavior**: the only way to add a member: invites a user picked by `userId` (e.g. from user search) or an `email` address, exactly one, with the role; it can be used for 7 days. Nobody joins without answering: the user, or the account whose email is the address, gets a `COMMUNITY_INVITATION` notification (one per community account, for the earliest invitation, even when invited both by `userId` and by address) and accepts (`POST /api/community-invitations/{invitationId}/accept`) or declines it. An address with no account is mailed an invitation to sign up; once they sign up with it (any sign-in method that verifies the address) the notification waits for them like for anyone else. For an `email` the response is the same whether or not the address belongs to an account, or to a member. An expired invitation of the same user or address is replaced by the new one. Roles: OWNER and ADMIN manage members; an ADMIN never changes or removes an OWNER nor grants OWNER. CHIEF_EDITOR, EDITOR and ANALYST cannot manage members.\n**Side effects**: an address with no account at all is mailed once committed, within the member's own daily invitation email limit (shared with their Poll and Invite List invitations). A member who emails one address 3 times within one 12-hour window (counted from their first email to it) (counting every community account and Invite List) cannot email it again for 7 days unless an admin lifts the lock (all three admin-configurable); the invitation is still created, unmailed. Every invitation by email counts toward that lock and limit, whether or not the address has an account, so neither tells. Audit-logged.\n**Errors**:\n- 400 `common.validation_failed`: neither or both of `userId` and `email`, `email` invalid, or `role` missing or invalid\n- 400 `community.member.invalid`: the `userId` is suspended or is a community account\n- 404 `user.not_found`: no user with this `userId`\n- 409 `community.member.exists`: the `userId` is already a member\n- 409 `community.invitation.exists`: the user or address already has an unexpired invitation to this community account\n- 403 `community.not_member`: the caller is not a member of this community account, or it does not exist or is suspended\n- 403 `community.role_forbidden`: the caller is not an OWNER or ADMIN, or is an ADMIN and the invitation grants OWNER\n- 403 `community.member_limit_reached`: the members plus unexpired invitations have reached the limit; `data` is `{ \"limit\": 5, \"used\": 5 }`\n",
+        "description" : "**Auth**: required (OWNER or ADMIN)\n**Precondition**: the invitee has no unexpired invitation to this community account; the members (OWNERs included) plus unexpired invitations are below the community account's limit: 3, or 5 once any OWNER is on the PRO plan (`community_member_limit_free` / `community_member_limit_pro`, admin-configurable). A user invited both by `userId` and by their address takes two places until they answer. An account already over a lowered limit keeps its members\n**Behavior**: the only way to add a member: invites a user picked by `userId` (e.g. from user search) or an `email` address, exactly one, with the role; it can be used for 7 days. Nobody joins without answering: the user, or the account whose email is the address, gets a `COMMUNITY_INVITATION` notification (one per community account, for the earliest invitation, even when invited both by `userId` and by address) and accepts (`POST /api/community-invitations/{invitationId}/accept`) or declines it. An address with no account is mailed an invitation to sign up; once they sign up with it (any sign-in method that verifies the address) the notification waits for them like for anyone else. For an `email` the response is the same whether or not the address belongs to an account, or to a member. An expired invitation of the same user or address is replaced by the new one. Roles: OWNER and ADMIN manage members; an ADMIN never changes or removes an OWNER nor grants OWNER. CHIEF_EDITOR, EDITOR and ANALYST cannot manage members.\n**Side effects**: an address with no account at all is mailed once committed, within the member's own daily invitation email limit (shared with their Poll and Invite List invitations). A member who emails one address 3 times within one 12-hour window (counted from their first email to it) (counting every community account and Invite List) cannot email it again for 7 days unless an admin lifts the lock (all three admin-configurable). While locked, inviting it is refused (429) and no invitation is created, so revoking and inviting again does not get around the lock; over the daily limit the invitation is still created, unmailed. Every invitation by email counts toward that lock and limit, whether or not the address has an account, so neither tells. Audit-logged.\n**Errors**:\n- 400 `common.validation_failed`: neither or both of `userId` and `email`, `email` invalid, or `role` missing or invalid\n- 400 `community.member.invalid`: the `userId` is suspended or is a community account\n- 404 `user.not_found`: no user with this `userId`\n- 409 `community.member.exists`: the `userId` is already a member\n- 409 `community.invitation.exists`: the user or address already has an unexpired invitation to this community account\n- 403 `community.not_member`: the caller is not a member of this community account, or it does not exist or is suspended\n- 403 `community.role_forbidden`: the caller is not an OWNER or ADMIN, or is an ADMIN and the invitation grants OWNER\n- 403 `community.member_limit_reached`: the members plus unexpired invitations have reached the limit; `data` is `{ \"limit\": 3, \"used\": 3 }`\n- 429 `invitation.email.too_soon`: an `email` the caller emailed 3 times within one 12-hour window (counted from their first email to it), across every community account and Invite List; locked out of it for 7 days\n",
         "operationId" : "invite",
         "parameters" : [ {
           "description" : "Community account's user id",
@@ -15988,7 +16062,7 @@
               "application/json" : {
                 "examples" : {
                   "community.member_limit_reached" : {
-                    "description" : "the members plus unexpired invitations have reached the limit; `data` is `{ \"limit\": 5, \"used\": 5 }`",
+                    "description" : "the members plus unexpired invitations have reached the limit; `data` is `{ \"limit\": 3, \"used\": 3 }`",
                     "value" : {
                       "data" : null,
                       "error" : "This community account has as many members and pending invitations as its plan allows",
@@ -16082,7 +16156,18 @@
           "429" : {
             "content" : {
               "application/json" : {
-                "example" : null,
+                "examples" : {
+                  "invitation.email.too_soon" : {
+                    "description" : "an `email` the caller emailed 3 times within one 12-hour window (counted from their first email to it), across every community account and Invite List; locked out of it for 7 days",
+                    "value" : {
+                      "data" : null,
+                      "error" : "You emailed this address too many invitations in a short time; you cannot email it for now",
+                      "errorCode" : "invitation.email.too_soon",
+                      "message" : "You emailed this address too many invitations in a short time; you cannot email it for now",
+                      "success" : false
+                    }
+                  }
+                },
                 "schema" : {
                   "$ref" : "#/components/schemas/ErrorResponse"
                 }
@@ -19366,7 +19451,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "description" : "**Auth**: required\n**Precondition**: none\n**Behavior**: the caller's notifications, newest `createdAt` first, cursor-paged. They are not stored but derived from Polls, Invitations, follows and Comments when read, so an item disappears when what it is about goes away (a Comment deleted, a follow undone, a Poll Deleted). Kinds:\n- RESULT: a Poll the caller owns, holds a Ballot in, is an Invitee of or bookmarked has Ended (end time passed, Closed, or every Invitee voted); one item per Poll whatever the reasons. A Poll that Ended with no Ballots (Turnout 0) gives none. A Participant who made a Retraction and is neither an Invitee nor bookmarked it gets none\n- CANCELLED: an Invite-only Poll the caller is an Invitee of was Cancelled before it opened (only Polls Cancelled before 2026-10-14; a Scheduled Poll is now Deleted, which notifies nobody)\n- INVITATION: the caller is an Invitee of a Scheduled or Open Invite-only Poll; listed until the Poll Ends, when its RESULT takes over. Being removed and invited again is a new, unread INVITATION\n- FOLLOWED: someone followed the caller (one item per follower; group them in the UI)\n- COMMENT: someone else commented on or replied under the caller's Poll, or replied to the caller's Comment, on a Poll the caller can see; not a Reply in a thread started by a user the caller blocked (the Comment lists hide that thread)\n- MENTION: someone else @mentioned the caller (`@<username>`) in a Comment or Reply on a Poll the caller can see, unless that Comment is the caller's COMMENT (one Comment, one notification) and COMMENT is switched on; same thread-starter block rule as COMMENT\n- CLOSING_SOON: an Open Poll ends within 24 hours and the caller holds no Ballot in it, if the caller is its Invitee, or it is a Public Poll of a user the caller follows. Gone once the caller casts a Ballot or the Poll Ends. Off by default\n- LIKE: someone else liked the caller's Comment or Reply, on a Poll the caller can see and not in a thread started by a user the caller blocked (as COMMENT). Gone if the like is taken back; liking again is a new, unread LIKE\n- POLL_LIKE: someone else liked the caller's Poll (`PUT /api/votes/{voteId}/like`). Gone if the like is taken back; liking again is a new, unread POLL_LIKE\n- COMMUNITY_INVITATION: the caller was invited to join a community account; gone once the invitation is accepted, declined, revoked or expired, or the caller is already a member\n- COMMUNITY_LOCKED: a community account the caller is an OWNER of was locked because the selection deadline after a downgrade passed without a choice (`POST /api/users/me/communities/keep`); every OWNER gets one, `actor` is the community account, the time is when it was locked. Listed while it stays locked; a later lock is a new, unread one\nEach kind falls in one `category`: CONVERSATION (COMMENT, MENTION), LIKE (LIKE, POLL_LIKE), POLL_END (RESULT, CANCELLED, CLOSING_SOON), INVITATION (INVITATION, COMMUNITY_INVITATION), FOLLOW (FOLLOWED), COMMUNITY (COMMUNITY_LOCKED). With `category`, only that category is listed; pass the same `category` with every page.\nKinds switched off in the caller's preferences are left out (FOLLOWED, COMMUNITY_INVITATION and COMMUNITY_LOCKED cannot be switched off). Nothing from a suspended user, a user the caller blocked or a user who blocked the caller is listed, nor anything about a Poll whose owner blocked the caller. `poll` never carries per-option counts, its outcome (`winningOptionIds`, `winningOptionLabels`, `tie`) stays null until the Poll has Ended, and `actor` is never a voter, so Sealed results and Anonymous Ballots stay hidden. Each item carries what a row needs: the caller's Selection (`poll.myOptionId`), the caller's follows with the actor both ways (`actor.isFollowing`, `actor.followsYou`), and for a Reply the Comment it is under (`comment.parentId`). An item can appear or vanish behind a cursor (a follow, a block); de-duplicate by `id`.\n**Side effects**: none\n**Errors**:\n- 400 `common.cursor_invalid`: `cursor` came from another list\n- 400 `common.type_mismatch`: `category` is not one of the categories\n",
+        "description" : "**Auth**: required\n**Precondition**: none\n**Behavior**: the caller's notifications, newest `createdAt` first, cursor-paged. They are not stored but derived from Polls, Invitations, follows and Comments when read, so an item disappears when what it is about goes away (a Comment deleted, a follow undone, a Poll Deleted). Kinds:\n- RESULT: a Poll the caller owns, holds a Ballot in, is an Invitee of, or bookmarked or commented on before it Ended (PUBLIC or UNLISTED only for those two) has Ended (end time passed, Closed, or every Invitee voted); one item per Poll whatever the reasons; the same Polls as `GET /api/votes/my/results`. A Poll that Ended with no Ballots (Turnout 0) gives none. A Participant who made a Retraction and is neither an Invitee nor bookmarked or commented on it gets none\n- CANCELLED: an Invite-only Poll the caller is an Invitee of was Cancelled before it opened (only Polls Cancelled before 2026-10-14; a Scheduled Poll is now Deleted, which notifies nobody)\n- INVITATION: the caller is an Invitee of a Scheduled or Open Invite-only Poll; listed until the Poll Ends, when its RESULT takes over. Being removed and invited again is a new, unread INVITATION\n- FOLLOWED: someone followed the caller (one item per follower; group them in the UI)\n- COMMENT: someone else commented on or replied under the caller's Poll, or replied to the caller's Comment, on a Poll the caller can see; not a Reply in a thread started by a user the caller blocked (the Comment lists hide that thread)\n- MENTION: someone else @mentioned the caller (`@<username>`) in a Comment or Reply on a Poll the caller can see, unless that Comment is the caller's COMMENT (one Comment, one notification) and COMMENT is switched on; same thread-starter block rule as COMMENT\n- CLOSING_SOON: an Open Poll ends within 24 hours and the caller holds no Ballot in it, if the caller is its Invitee, or it is a Public Poll of a user the caller follows. Gone once the caller casts a Ballot or the Poll Ends. Off by default\n- LIKE: someone else liked the caller's Comment or Reply, on a Poll the caller can see and not in a thread started by a user the caller blocked (as COMMENT). Gone if the like is taken back; liking again is a new, unread LIKE\n- POLL_LIKE: someone else liked the caller's Poll (`PUT /api/votes/{voteId}/like`). Gone if the like is taken back; liking again is a new, unread POLL_LIKE\n- COMMUNITY_INVITATION: the caller was invited to join a community account; gone once the invitation is accepted, declined, revoked or expired, or the caller is already a member\n- COMMUNITY_LOCKED: a community account the caller is an OWNER of was locked because the selection deadline after a downgrade passed without a choice (`POST /api/users/me/communities/keep`); every OWNER gets one, `actor` is the community account, the time is when it was locked. Listed while it stays locked; a later lock is a new, unread one\nEach kind falls in one `category`: CONVERSATION (COMMENT, MENTION), LIKE (LIKE, POLL_LIKE), POLL_END (RESULT, CANCELLED, CLOSING_SOON), INVITATION (INVITATION, COMMUNITY_INVITATION), FOLLOW (FOLLOWED), COMMUNITY (COMMUNITY_LOCKED). With `category`, only that category is listed; pass the same `category` with every page.\nKinds switched off in the caller's preferences are left out (FOLLOWED, COMMUNITY_INVITATION and COMMUNITY_LOCKED cannot be switched off). Nothing from a suspended user, a user the caller blocked or a user who blocked the caller is listed, nor anything about a Poll whose owner blocked the caller. `poll` never carries per-option counts, its outcome (`winningOptionIds`, `winningOptionLabels`, `tie`) stays null until the Poll has Ended, and `actor` is never a voter, so Sealed results and Anonymous Ballots stay hidden. Each item carries what a row needs: the caller's Selection (`poll.myOptionId`), the caller's follows with the actor both ways (`actor.isFollowing`, `actor.followsYou`), and for a Reply the Comment it is under (`comment.parentId`). An item can appear or vanish behind a cursor (a follow, a block); de-duplicate by `id`.\n**Side effects**: none\n**Errors**:\n- 400 `common.cursor_invalid`: `cursor` came from another list\n- 400 `common.type_mismatch`: `category` is not one of the categories\n",
         "operationId" : "list",
         "parameters" : [ {
           "description" : "Only this category's notifications; omit for all",
@@ -20613,7 +20698,7 @@
         "tags" : [ "User" ]
       },
       "patch" : {
-        "description" : "**Auth**: required\n**Precondition**: none\n**Behavior**: updates `username`, `displayName`, `firstName`, `lastName`, `birthday`, `gender`, `bio`, `avatarUrl` and/or `anonymousBallotByDefault` (the default for Ballots that omit `anonymous`; existing Ballots are unchanged). `avatarUrl` must be `bot:<kind>` with one of the bot cast kinds, or `bot:none` for no character; an uploaded image is set only through `PUT /api/users/me/avatar`, and switching to a bot avatar deletes the uploaded image once the change commits. `firstName` and `lastName` are stored without surrounding whitespace, and a blank value clears them. `birthday` is an ISO date (`yyyy-MM-dd`) from 1900-01-01 to yesterday in Asia/Taipei. `gender` is one of `MALE`, `FEMALE`, `OTHER`, `UNDISCLOSED` (hidden on the public profile unless made visible). Sending the current `username` is a no-op, except that an older account holding a reserved name gets 400 (omit `username` when unchanged). A field that is omitted or `null` is left unchanged (`null` cannot be used to clear a value; send an empty string instead, except `avatarUrl`, `birthday` and `gender`, which cannot be cleared). Returns the caller's profile after the update: optional fields the caller explicitly hid are `null`, fields whose visibility was never set are shown. While acting as a community account (`X-Act-As`, OWNER or ADMIN) this edits it as `PATCH /api/communities/{communityId}` does, plus `avatarUrl` and `anonymousBallotByDefault`: its `username` never changes (sending the current one is a no-op), `displayName` is stored trimmed and cannot be blank, and `firstName`, `lastName`, `birthday` and `gender` are refused.\n**Side effects**: persists the new values; after a `username` change the old public profile path returns 404. While acting, audit-logged as `UPDATE` on `COMMUNITY` (actor the real member, `actingAs` and each changed field before and after in the details)\n**Errors**:\n- 400 `common.validation_failed`: `username` is not 3-50 characters of [a-z0-9_] or is a reserved name (see the `username` schema), `displayName` exceeds 100 characters, `firstName` or `lastName` exceeds 50 characters, `birthday` is before 1900-01-01 or not before today (Asia/Taipei), `bio` exceeds 500 characters, or `avatarUrl` is not a known `bot:<kind>` or `bot:none`\n- 400 `common.bad_request`: `birthday` is not a valid `yyyy-MM-dd` date, or `gender` is not one of the allowed values; while acting, `firstName`, `lastName`, `birthday` or `gender` sent\n- 400 `common.validation_failed`: while acting, a blank `displayName`\n- 400 `community.username_immutable`: while acting, a `username` other than the community account's own\n- 404 `user.not_found`: the account no longer exists\n- 409 `user.username.taken`: another account already uses `username`\n",
+        "description" : "**Auth**: required\n**Precondition**: none\n**Behavior**: updates `username`, `displayName`, `firstName`, `lastName`, `birthday`, `gender`, `bio`, `avatarUrl` and/or `anonymousBallotByDefault` (the default for Ballots that omit `anonymous`; existing Ballots are unchanged). `avatarUrl` must be `bot:<kind>` with one of the bot cast kinds, or `bot:none` for no character; an uploaded image is set only through `PUT /api/users/me/avatar`, and switching to a bot avatar deletes the uploaded image once the change commits. `firstName` and `lastName` are stored without surrounding whitespace, and a blank value clears them. `birthday` is an ISO date (`yyyy-MM-dd`) from 1900-01-01 to yesterday in Asia/Taipei. `gender` is one of `MALE`, `FEMALE`, `OTHER`, `UNDISCLOSED` (hidden on the public profile unless made visible). Sending the current `username` is a no-op, except that an older account holding a reserved name gets 400 (omit `username` when unchanged). A field that is omitted or `null` is left unchanged (`null` cannot be used to clear a value; send an empty string instead, except `avatarUrl`, `birthday` and `gender`, which cannot be cleared). Returns the caller's profile after the update: optional fields the caller explicitly hid are `null`, fields whose visibility was never set are shown. While acting as a community account (`X-Act-As`, OWNER or ADMIN) this edits it as `PATCH /api/communities/{communityId}` does, plus `avatarUrl` and `anonymousBallotByDefault`: its `username` never changes (sending the current one is a no-op), `displayName` is stored trimmed and cannot be blank, and `firstName`, `lastName`, `birthday` and `gender` are refused.\n**Side effects**: persists the new values; after a `username` change the old public profile path returns 404. When something changed, audit-logged as `UPDATE` on `USER` (each changed field before and after in the details, cleared when the account is deleted). While acting, instead audit-logged as `UPDATE` on `COMMUNITY` (actor the real member, `actingAs` and each changed field before and after in the details)\n**Errors**:\n- 400 `common.validation_failed`: `username` is not 3-50 characters of [a-z0-9_] or is a reserved name (see the `username` schema), `displayName` exceeds 100 characters, `firstName` or `lastName` exceeds 50 characters, `birthday` is before 1900-01-01 or not before today (Asia/Taipei), `bio` exceeds 500 characters, or `avatarUrl` is not a known `bot:<kind>` or `bot:none`\n- 400 `common.bad_request`: `birthday` is not a valid `yyyy-MM-dd` date, or `gender` is not one of the allowed values; while acting, `firstName`, `lastName`, `birthday` or `gender` sent\n- 400 `common.validation_failed`: while acting, a blank `displayName`\n- 400 `community.username_immutable`: while acting, a `username` other than the community account's own\n- 404 `user.not_found`: the account no longer exists\n- 409 `user.username.taken`: another account already uses `username`\n",
         "operationId" : "updateMyProfile",
         "requestBody" : {
           "content" : {
@@ -20784,7 +20869,7 @@
     },
     "/api/users/me/avatar" : {
       "put" : {
-        "description" : "**Auth**: required\n**Precondition**: multipart/form-data with the image in part `file`, at most 2 MB; JPEG, PNG, GIF (first frame) or BMP of at most 40 megapixels; fewer than the daily upload limit attempted today (UTC)\n**Behavior**: center-crops the image to a square, resizes it to 512x512 and re-encodes it as JPEG (transparent pixels become white; EXIF metadata, GPS included, is dropped). Each upload is a new image with a new path: `avatarUrl` becomes `/api/avatars/<id>.jpg`, a path on the API origin served by `GET /api/avatars/{file}`. Returns the caller's profile after the update, as `PATCH /api/users/me` does. To go back to a bot avatar, send `avatarUrl` = `bot:<kind>` to `PATCH /api/users/me`. While acting as a community account (`X-Act-As`, OWNER or ADMIN) this is `PUT /api/communities/{communityId}/avatar`.\n**Side effects**: counts one attempt toward the daily upload limit (before the image is checked); stores the image; once the change commits, the previously uploaded image (if any) is deleted and its path returns 404. While acting, audit-logged as `UPDATE` on `COMMUNITY` with `avatarUrl` before and after\n**Errors**:\n- 400 `common.file_required`: part `file` is missing or empty\n- 400 `common.file_read_failed`: the uploaded file could not be read\n- 400 `user.avatar.unsupported_image`: the file is not a decodable JPEG, PNG, GIF or BMP, or exceeds 40 megapixels\n- 413 `common.file_too_large`: the file exceeds 2 MB\n- 429 `common.rate_limited`: the caller already attempted the daily number of avatar uploads (20 by default, counted per UTC day, failed attempts included); retry the next UTC day\n- 404 `user.not_found`: the account no longer exists\n- 503 `common.storage_unavailable`: image storage is not configured or unreachable; retry later\n",
+        "description" : "**Auth**: required\n**Precondition**: multipart/form-data with the image in part `file`, at most 2 MB; JPEG, PNG, GIF (first frame) or BMP of at most 40 megapixels; fewer than the daily upload limit attempted today (UTC)\n**Behavior**: center-crops the image to a square, resizes it to 512x512 and re-encodes it as JPEG (transparent pixels become white; EXIF metadata, GPS included, is dropped). Each upload is a new image with a new path: `avatarUrl` becomes `/api/avatars/<id>.jpg`, a path on the API origin served by `GET /api/avatars/{file}`. Returns the caller's profile after the update, as `PATCH /api/users/me` does. To go back to a bot avatar, send `avatarUrl` = `bot:<kind>` to `PATCH /api/users/me`. While acting as a community account (`X-Act-As`, OWNER or ADMIN) this is `PUT /api/communities/{communityId}/avatar`.\n**Side effects**: counts one attempt toward the daily upload limit (before the image is checked); stores the image; once the change commits, the previously uploaded image (if any) is deleted and its path returns 404. Audit-logged as `UPDATE` on `USER` with `avatarUrl` before and after, or while acting as `UPDATE` on `COMMUNITY`\n**Errors**:\n- 400 `common.file_required`: part `file` is missing or empty\n- 400 `common.file_read_failed`: the uploaded file could not be read\n- 400 `user.avatar.unsupported_image`: the file is not a decodable JPEG, PNG, GIF or BMP, or exceeds 40 megapixels\n- 413 `common.file_too_large`: the file exceeds 2 MB\n- 429 `common.rate_limited`: the caller already attempted the daily number of avatar uploads (20 by default, counted per UTC day, failed attempts included); retry the next UTC day\n- 404 `user.not_found`: the account no longer exists\n- 503 `common.storage_unavailable`: image storage is not configured or unreachable; retry later\n",
         "operationId" : "uploadAvatar",
         "requestBody" : {
           "content" : {
@@ -24294,7 +24379,7 @@
     },
     "/api/votes" : {
       "get" : {
-        "description" : "**Auth**: public (optional login changes response: `myOptionId` of each item is filled for the caller's Ballots, and Polls created by users the caller blocked, or who blocked the caller, are left out)\n**Precondition**: none\n**Behavior**: cursor-paged list of Open or Ended PUBLIC Polls; Scheduled, UNLISTED and INVITE_ONLY Polls never appear, nor, for a signed-in caller, Polls created by users they blocked or who blocked them (`POST /api/users/me/blocks/{userId}`).\n- `status=open` (default) + `sort=newest` (default): most recently opened first (the Feed)\n- `status=open` + `sort=closing`: closing soonest first\n- `status=open` + `sort=top`: highest Turnout (`participantCount`) first, ties most recently opened first (Top); Turnout can change between pages, so dedupe items by `id`\n- `status=ended`: most recently ended first; `sort` must be omitted\n- `tag`: only Polls under that tag slug (Explore); `q`: free-text match on title and description, option text is not matched (Search), at least 2 characters\n- Filters combine. `nextCursor` null means the last page; pass it back unchanged as `cursor`. `limit` is clamped to 1-50 (default 20).\n**Side effects**: none\n**Errors**:\n- 400 `common.invalid_status`: `status` is neither `open` nor `ended`\n- 400 `common.invalid_sort`: `sort` is not `newest`, `closing` or `top`\n- 400 `vote.list.sort_not_allowed`: `sort` was sent together with `status=ended`\n- 400 `vote.search.query_too_short`: `q` is shorter than 2 characters\n- 400 `common.cursor_invalid`: `cursor` is malformed or was issued by another list or another ordering of this list\n",
+        "description" : "**Auth**: public (optional login changes response: the default Feed (`sort=newest`, no `tag`, no `q`) is ordered in two tiers, `myOptionId` of each item is filled for the caller's Ballots, and Polls created by users the caller blocked, or who blocked the caller, are left out)\n**Precondition**: none\n**Behavior**: cursor-paged list of Open or Ended PUBLIC Polls; Scheduled, UNLISTED and INVITE_ONLY Polls never appear, nor, for a signed-in caller, Polls created by users they blocked or who blocked them (`POST /api/users/me/blocks/{userId}`).\n- `status=open` (default) + `sort=newest` (default): most recently opened first (the Feed). For a signed-in caller not acting as a community account, with no `tag` and no `q`, it is two tiers: Polls the caller can still cast a Ballot in first; then Polls they hold a Ballot in, their own Polls, and Pro polls while their phone is unverified; each tier most recently opened first. A Poll can move to the second tier between pages (e.g. after the caller casts a Ballot), so dedupe items by `id`; one that moves up to the first tier after the caller passed it (a Retraction, or phone verified) shows on the next reload. Signed out, or acting as a community account, the Feed is one tier; `tag` and `q` keep plain time order. A Feed cursor is accepted only by the same caller in the same sign-in and acting state; otherwise restart from the first page.\n- `status=open` + `sort=closing`: closing soonest first\n- `status=open` + `sort=top`: highest Turnout (`participantCount`) first, ties most recently opened first (Top); Turnout can change between pages, so dedupe items by `id`\n- `status=ended`: most recently ended first; `sort` must be omitted\n- `tag`: only Polls under that tag slug (Explore); `q`: free-text match on title and description, option text is not matched (Search), at least 2 characters\n- Filters combine. `nextCursor` null means the last page; pass it back unchanged as `cursor`. `limit` is clamped to 1-50 (default 20).\n**Side effects**: none\n**Errors**:\n- 400 `common.invalid_status`: `status` is neither `open` nor `ended`\n- 400 `common.invalid_sort`: `sort` is not `newest`, `closing` or `top`\n- 400 `vote.list.sort_not_allowed`: `sort` was sent together with `status=ended`\n- 400 `vote.search.query_too_short`: `q` is shorter than 2 characters\n- 400 `common.cursor_invalid`: `cursor` is malformed, was issued by another list or another ordering of this list, or is a Feed cursor issued to another caller or sign-in / acting state\n",
         "operationId" : "listVotes",
         "parameters" : [ {
           "description" : "`open` (default) or `ended`",
@@ -24405,7 +24490,7 @@
               "application/json" : {
                 "examples" : {
                   "common.cursor_invalid" : {
-                    "description" : "`cursor` is malformed or was issued by another list or another ordering of this list",
+                    "description" : "`cursor` is malformed, was issued by another list or another ordering of this list, or is a Feed cursor issued to another caller or sign-in / acting state",
                     "value" : {
                       "data" : null,
                       "error" : "Invalid pagination cursor",
@@ -25216,6 +25301,259 @@
           }
         },
         "summary" : "My Polls",
+        "tags" : [ "Vote" ]
+      }
+    },
+    "/api/votes/my/results" : {
+      "get" : {
+        "description" : "**Auth**: required\n**Precondition**: none\n**Behavior**: cursor-paged Polls whose results are out and that the caller is involved in: created, holds a Ballot in, is an Invitee of, or bookmarked or commented on (a Reply included, a deleted Comment not) before the Poll Ended. A bookmark or Comment counts only on a PUBLIC or UNLISTED Poll. Exactly the Polls that give the caller an Ended Notification (`RESULT`), so a Poll appears here once its results unseal (`revealAt` when set, else `endTime`); Cancelled Polls, Polls that Ended with Turnout 0 and Polls of users who blocked the caller are left out. Most recently revealed first; each item carries `unread` (its Ended Notification not yet read). `nextCursor` null means the last page; `limit` is clamped to 1-50 (default 20).\n**Side effects**: none\n**Errors**:\n- 400 `common.cursor_invalid`: `cursor` is malformed or was issued by another list\n",
+        "operationId" : "getMyResults",
+        "parameters" : [ {
+          "description" : "`nextCursor` of the previous page; omit for the first page",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Page size, 1-50 (default 20); out-of-range values are clamped",
+          "example" : 20,
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Page" : {
+                    "description" : "Page",
+                    "value" : {
+                      "data" : {
+                        "items" : [ {
+                          "audience" : "PUBLIC",
+                          "commentCount" : 7,
+                          "creatorUsername" : "alice",
+                          "deadline" : "2026-10-19T09:00:00+08:00",
+                          "endTime" : "2026-10-19T09:00:00+08:00",
+                          "id" : "0199f2a3-5b7e-7d40-a1c8-9e3b2f6d4c05",
+                          "inviteeCount" : null,
+                          "myBallotAnonymous" : null,
+                          "myOptionId" : null,
+                          "options" : [ {
+                            "text" : "Java",
+                            "votes" : null
+                          }, {
+                            "text" : "Kotlin",
+                            "votes" : null
+                          } ],
+                          "participantCount" : 42,
+                          "shareCount" : 18,
+                          "startTime" : "2026-10-12T09:00:00+08:00",
+                          "title" : "Which language should we use for the next side project?",
+                          "voterVisibility" : "OWNER",
+                          "votingActive" : true
+                        } ],
+                        "nextCursor" : "MDE5OWYyYTMtNWI3ZS03ZDQwLWExYzgtOWUzYjJmNmQ0YzA1fDIwMjYtMTAtMTlUMDE6MDA6MDBa"
+                      },
+                      "error" : null,
+                      "errorCode" : null,
+                      "message" : null,
+                      "success" : true
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCursorResponseVoteResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "common.cursor_invalid" : {
+                    "description" : "`cursor` is malformed or was issued by another list",
+                    "value" : {
+                      "data" : null,
+                      "error" : "Invalid pagination cursor",
+                      "errorCode" : "common.cursor_invalid",
+                      "message" : "Invalid pagination cursor",
+                      "success" : false
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Validation failed or malformed request (errorCode `common.validation_failed`, `common.bad_request`, ...)"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : null,
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Missing, expired or invalid access token (errorCode `common.unauthorized`, `auth.token.expired`, `auth.token.invalid`)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "example" : null,
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Authenticated but not allowed (errorCode `common.forbidden`)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "example" : null,
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see `Retry-After` header (errorCode `common.rate_limited`)"
+          }
+        },
+        "summary" : "My results",
+        "tags" : [ "Vote" ]
+      }
+    },
+    "/api/votes/results" : {
+      "get" : {
+        "description" : "**Auth**: public (optional login: `myOptionId` filled for the caller's Ballots, and Polls created by users the caller blocked, or who blocked the caller, are left out)\n**Precondition**: none\n**Behavior**: cursor-paged PUBLIC Polls whose results are out: Ended, and past `revealAt` when set. UNLISTED and INVITE_ONLY Polls never appear, nor Cancelled Polls or Polls that Ended with Turnout 0. Most recently revealed (`revealAt` when set, else `endTime`) first. `nextCursor` null means the last page; `limit` is clamped to 1-50 (default 20).\n**Side effects**: none\n**Errors**:\n- 400 `common.cursor_invalid`: `cursor` is malformed or was issued by another list\n",
+        "operationId" : "getRevealedResults",
+        "parameters" : [ {
+          "description" : "`nextCursor` of the previous page; omit for the first page",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Page size, 1-50 (default 20); out-of-range values are clamped",
+          "example" : 20,
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Page" : {
+                    "description" : "Page",
+                    "value" : {
+                      "data" : {
+                        "items" : [ {
+                          "audience" : "PUBLIC",
+                          "commentCount" : 7,
+                          "creatorUsername" : "alice",
+                          "deadline" : "2026-10-19T09:00:00+08:00",
+                          "endTime" : "2026-10-19T09:00:00+08:00",
+                          "id" : "0199f2a3-5b7e-7d40-a1c8-9e3b2f6d4c05",
+                          "inviteeCount" : null,
+                          "myBallotAnonymous" : null,
+                          "myOptionId" : null,
+                          "options" : [ {
+                            "text" : "Java",
+                            "votes" : null
+                          }, {
+                            "text" : "Kotlin",
+                            "votes" : null
+                          } ],
+                          "participantCount" : 42,
+                          "shareCount" : 18,
+                          "startTime" : "2026-10-12T09:00:00+08:00",
+                          "title" : "Which language should we use for the next side project?",
+                          "voterVisibility" : "OWNER",
+                          "votingActive" : true
+                        } ],
+                        "nextCursor" : "MDE5OWYyYTMtNWI3ZS03ZDQwLWExYzgtOWUzYjJmNmQ0YzA1fDIwMjYtMTAtMTlUMDE6MDA6MDBa"
+                      },
+                      "error" : null,
+                      "errorCode" : null,
+                      "message" : null,
+                      "success" : true
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCursorResponseVoteResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "common.cursor_invalid" : {
+                    "description" : "`cursor` is malformed or was issued by another list",
+                    "value" : {
+                      "data" : null,
+                      "error" : "Invalid pagination cursor",
+                      "errorCode" : "common.cursor_invalid",
+                      "message" : "Invalid pagination cursor",
+                      "success" : false
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Validation failed or malformed request (errorCode `common.validation_failed`, `common.bad_request`, ...)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "example" : null,
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Resource not found (errorCode e.g. `vote.not_found`)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "example" : null,
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see `Retry-After` header (errorCode `common.rate_limited`)"
+          }
+        },
+        "summary" : "Results in",
         "tags" : [ "Vote" ]
       }
     },
@@ -30507,7 +30845,7 @@
     },
     "/api/votes/{voteId}/voters" : {
       "get" : {
-        "description" : "**Auth**: required\n**Precondition**: the Poll has Ended and its `revealAt` (if set) has passed, and its Voter Visibility allows the caller: NOBODY allows no one (not even the owner), OWNER allows only the owner, SIGNED_IN allows anyone who can see the Poll (for INVITE_ONLY: the owner and Invitees)\n**Behavior**: cursor-paged list of who took part, oldest Ballot first. Anonymous Ballots are left out, so the list can be shorter than `participantCount`. `optionId` is present only when the Poll holds no Anonymous Ballot other than the caller's own; otherwise it is null for every Participant, so the anonymous choices cannot be worked out from the named ones and the option totals. `nextCursor` null means the last page; `limit` is clamped to 1-50 (default 20).\n**Side effects**: none\n**Errors**:\n- 404 `vote.not_found`: Poll does not exist, is Deleted, or is INVITE_ONLY and the caller is neither its owner nor an Invitee, or its owner blocked the caller\n- 403 `vote.results.sealed`: the Poll is still Scheduled or Open, or its `revealAt` has not passed\n- 403 `vote.voters.hidden`: Voter Visibility does not allow the caller\n- 400 `common.cursor_invalid`: `cursor` is malformed or was issued by another list or another ordering of this list\n",
+        "description" : "**Auth**: required\n**Precondition**: the Poll has Ended and its `revealAt` (if set) has passed, and its Voter Visibility allows the caller: NOBODY allows no one (not even the owner), OWNER allows only the owner (for a community account's Poll: members acting as it with role OWNER, ADMIN or ANALYST), SIGNED_IN allows anyone who can see the Poll (for INVITE_ONLY: the owner and Invitees)\n**Behavior**: cursor-paged list of who took part, oldest Ballot first. Anonymous Ballots are left out, so the list can be shorter than `participantCount`. `optionId` is present only when the Poll holds no Anonymous Ballot other than the caller's own; otherwise it is null for every Participant, so the anonymous choices cannot be worked out from the named ones and the option totals. `nextCursor` null means the last page; `limit` is clamped to 1-50 (default 20).\n**Side effects**: none\n**Errors**:\n- 404 `vote.not_found`: Poll does not exist, is Deleted, or is INVITE_ONLY and the caller is neither its owner nor an Invitee, or its owner blocked the caller\n- 403 `vote.results.sealed`: the Poll is still Scheduled or Open, or its `revealAt` has not passed\n- 403 `vote.voters.hidden`: Voter Visibility does not allow the caller\n- 403 `community.role_forbidden`: Voter Visibility is OWNER and the caller acts as the owning community account with role CHIEF_EDITOR or EDITOR\n- 400 `common.cursor_invalid`: `cursor` is malformed or was issued by another list or another ordering of this list\n",
         "operationId" : "getVoters",
         "parameters" : [ {
           "description" : "Poll ID",
@@ -30605,6 +30943,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "community.role_forbidden" : {
+                    "description" : "Voter Visibility is OWNER and the caller acts as the owning community account with role CHIEF_EDITOR or EDITOR",
+                    "value" : {
+                      "data" : null,
+                      "error" : "Your role in this community account does not allow this action",
+                      "errorCode" : "community.role_forbidden",
+                      "message" : "Your role in this community account does not allow this action",
+                      "success" : false
+                    }
+                  },
                   "vote.results.sealed" : {
                     "description" : "the Poll is still Scheduled or Open, or its `revealAt` has not passed",
                     "value" : {

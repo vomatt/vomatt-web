@@ -285,28 +285,17 @@ describe('getMyPolls()', () => {
 });
 
 describe('getResultsInFeed()', () => {
-	const voted = { ...oldPoll, myOptionId: 'opt-1' };
-	const notVoted = { ...oldPoll, id: 'poll-8', myOptionId: null };
-
-	it('keeps only the ended polls the viewer voted in', async () => {
-		mockApiClient.mockResolvedValue(page([voted, notVoted], 'c2'));
+	it('reads the viewer\'s results-in list as it comes, with the next cursor', async () => {
+		mockApiClient.mockResolvedValue(page([oldPoll], 'c2'));
 		const result = await getResultsInFeed();
 		expect(result).toEqual({ items: [expect.objectContaining({ id: 'poll-1' })], nextCursor: 'c2' });
-		expect(mockApiClient).toHaveBeenCalledWith('/votes/my?limit=10&status=ended');
+		expect(mockApiClient).toHaveBeenCalledWith('/votes/my/results?limit=10');
 	});
 
-	it('keeps a poll whose Anonymous Ballot was sealed after the end', async () => {
-		const sealed = { ...oldPoll, id: 'poll-7', myOptionId: null, myBallotAnonymous: true };
-		mockApiClient.mockResolvedValue(page([sealed, notVoted]));
-		expect((await getResultsInFeed()).items.map((p) => p.id)).toEqual(['poll-7']);
-	});
-
-	it('reads past pages with no voted poll, so a page is empty only at the end', async () => {
-		mockApiClient.mockResolvedValueOnce(page([notVoted], 'c2')).mockResolvedValueOnce(page([voted], 'c3'));
-		const result = await getResultsInFeed('c1');
-		expect(result.items.map((p) => p.id)).toEqual(['poll-1']);
-		expect(result.nextCursor).toBe('c3');
-		expect(mockApiClient).toHaveBeenLastCalledWith('/votes/my?limit=10&cursor=c2&status=ended');
+	it('keeps a poll the viewer holds no Ballot in', async () => {
+		mockApiClient.mockResolvedValue(page([{ ...oldPoll, id: 'poll-8', myOptionId: null }]));
+		expect((await getResultsInFeed('c1')).items.map((p) => p.id)).toEqual(['poll-8']);
+		expect(mockApiClient).toHaveBeenCalledWith('/votes/my/results?limit=10&cursor=c1');
 	});
 });
 
@@ -337,7 +326,7 @@ describe('loadFeed()', () => {
 	it.each([
 		['forYou', '/votes?limit=10&tag=work'],
 		['following', '/votes/following?limit=10'],
-		['resultsIn', '/votes/my?limit=10&status=ended'],
+		['resultsIn', '/votes/my/results?limit=10'],
 		['closingSoon', '/votes?limit=10&sort=closing'],
 	] as const)('reads %s from its list', async (feed, url) => {
 		mockApiClient.mockResolvedValue(page([]));
