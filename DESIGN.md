@@ -99,6 +99,7 @@ Use these. Don't copy their classes into a new element.
 | Rows on a profile | `AskedRow`, `VotedRow` and `ProfileSection` from `features/profiles/ProfileRows` |
 | Status of a poll | `StatusChip` with `derivePollStatus(poll)` (tint, an ink dot or a clock while closing, words). Pick `time`: `inline` where the chip stands alone, on cards and the creator's review ("Ends Fri 20:00"); `elsewhere` in a row, which puts `pollTiming(…).when` in its meta ("1,284 voted ends Fri 20:00" beside "Open") |
 | Any date a poll surface shows | `useViewerClock()` (null until hydrated) + `pollTiming()` from `features/polls/timing`, or `formatPollDay` / `formatPollMoment` / `formatDuration` / `formatAge` from `features/polls/format`. Not `Date.now()` or `new Date()` in a component |
+| Audience of a poll (card header) | `AudienceMark` in the author line, after the post time (a link or lock icon and the creator's words, muted like the time); short of room it wraps under the handle, never cutting it. Public shows none |
 | Other small pill (e.g. ballot outcome) | `chipClassName` from `features/polls/chip.ts` + a `bg-*` tint |
 | Empty or missing page (no polls, not found, 404, error) | `EmptyCard`: a centered card with a 56px icon disc on `field` (circle-minus unless given another), a `text-title-3` title, one 15px line, an optional action; `headingLevel={1}` on a page with no other title |
 | Empty list inside a panel or dialog | the `empty-state` utility (dashed `surface-soft` box) |

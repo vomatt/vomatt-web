@@ -24,6 +24,7 @@ import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useViewerClock } from '../hooks/useViewerClock';
 import type { Poll } from '../schema';
 import { bookmarkPoll, getPoll, likePoll, unbookmarkPoll, unlikePoll } from '../service';
+import { AudienceMark } from './AudienceMark';
 import { Ballot } from './Ballot';
 import { VotedPill, VotedPillSpace } from './BallotMotion';
 import { getOwnerActions, OwnerActions } from './OwnerActions';
@@ -185,18 +186,22 @@ export function PollCard({
 				    letting clicks through to it everywhere but the author */}
 				<div className="pointer-events-none relative z-10 @container">
 					<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @md:gap-x-4">
-						<div className="flex max-w-full min-w-0 items-center gap-2.5 text-body-3 text-muted-foreground">
-							<UserChip
-								username={creatorUsername}
-								avatarUrl={poll.creatorAvatarUrl}
-								// 44px tall hit area without growing the header row
-								className="pointer-events-auto -my-2.5 min-h-11 gap-2.5 font-semibold text-foreground transition-colors hover:text-muted-foreground active:text-muted-foreground"
-								avatarClassName="size-7"
-							/>
-							{/* The age needs the viewer's clock; the line holds its height until then */}
-							<time dateTime={createdAt} className="shrink-0 whitespace-nowrap">
-								{clock ? formatAge(createdAt, clock.language, clock.now) : '\u00a0'}
-							</time>
+						{/* Short of room, the audience wraps under the handle rather than cutting it */}
+						<div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-body-3 text-muted-foreground">
+							<div className="flex min-w-0 items-center gap-2.5">
+								<UserChip
+									username={creatorUsername}
+									avatarUrl={poll.creatorAvatarUrl}
+									// 44px tall hit area without growing the header row
+									className="pointer-events-auto -my-2.5 min-h-11 gap-2.5 font-semibold text-foreground transition-colors hover:text-muted-foreground active:text-muted-foreground"
+									avatarClassName="size-7"
+								/>
+								{/* The age needs the viewer's clock; the line holds its height until then */}
+								<time dateTime={createdAt} className="shrink-0 whitespace-nowrap">
+									{clock ? formatAge(createdAt, clock.language, clock.now) : '\u00a0'}
+								</time>
+							</div>
+							<AudienceMark audience={poll.audience} />
 						</div>
 						{/* The status chip keeps the right edge; the Voted pill appears to its left */}
 						<div className="flex shrink-0 items-center gap-2">
@@ -283,7 +288,6 @@ export function PollCard({
 					pollId={id}
 					title={title}
 					turnout={ballot.turnout}
-					audience={poll.audience}
 					commentCount={commentCount ?? poll.commentCount}
 					isPage={isPage}
 					bookmarked={!!poll.bookmarked}

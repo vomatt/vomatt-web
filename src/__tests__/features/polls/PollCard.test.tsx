@@ -4,9 +4,7 @@ import { toast } from 'sonner';
 import { ActingProvider } from '@/features/communities/ActingProvider';
 import { PollCard } from '@/features/polls/components/PollCard';
 import { Poll } from '@/features/polls/schema';
-import { META_GAP } from '@/lib/rich';
 
-import { keepGaps } from '../../helpers/keepGaps';
 import { leavePage, reload } from '../../helpers/reload';
 
 jest.mock('next/link', () => {
@@ -971,26 +969,28 @@ describe('PollCard owner of an Open Poll', () => {
 });
 
 describe('PollCard Audience', () => {
-	it('marks an Invite-only Poll after its Turnout, and says Voter Visibility covers the Invitees', () => {
+	it('marks an Invite-only Poll beside its post time, and says Voter Visibility covers the Invitees', () => {
 		render(
 			<PollCard
 				poll={{ ...openPoll, audience: 'invite-only', voterVisibility: 'signed-in' }}
 				viewerId="user-voter"
 			/>
 		);
-		expect(screen.getByText(`128 voted${META_GAP}invite only`, keepGaps)).toBeInTheDocument();
+		expect(screen.getByText('Invite only')).toBeInTheDocument();
+		expect(screen.getByText('128 voted')).toBeInTheDocument();
 		expect(screen.getByText('After it ends, everyone invited sees your choice.')).toBeInTheDocument();
 	});
 
-	it('marks an Unlisted Poll after its Turnout', () => {
+	it('marks an Unlisted Poll beside its post time', () => {
 		render(<PollCard poll={{ ...openPoll, audience: 'unlisted' }} viewerId="user-voter" />);
-		expect(screen.getByText(`128 voted${META_GAP}link only`, keepGaps)).toBeInTheDocument();
+		expect(screen.getByText('Anyone with the link')).toBeInTheDocument();
+		expect(screen.getByText('128 voted')).toBeInTheDocument();
 	});
 
 	it('says nothing for a Public Poll', () => {
 		render(<PollCard poll={{ ...openPoll, audience: 'public' }} viewerId="user-voter" />);
 		expect(screen.getByText('128 voted')).toBeInTheDocument();
-		expect(screen.queryByText(/public/i)).not.toBeInTheDocument();
+		expect(document.body).not.toHaveTextContent(/Anyone with the link|Invite only|poll\.audience/);
 	});
 
 	it('switches to the results when the last Invitee\'s Ballot ends the Poll', async () => {
