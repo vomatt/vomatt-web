@@ -568,11 +568,8 @@
 		"endNowBody": "Voting stops and the results are revealed. This can’t be undone.",
 		"endFailed": "Couldn’t end the poll. Try again.",
 		"audience": {
+			"unlisted": "Anyone with the link",
 			"invite-only": "Invite only"
-		},
-		"audienceMeta": {
-			"unlisted": "link only",
-			"invite-only": "invite only"
 		},
 		"moreActions": "More actions for {title}",
 		"endNowEllipsis": "End poll now…",

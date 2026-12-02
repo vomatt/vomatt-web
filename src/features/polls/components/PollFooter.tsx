@@ -16,12 +16,9 @@ import {
 } from '@/components/ui/SvgIcons';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toLocaleTag } from '@/lib/locale';
-import { META_GAP } from '@/lib/rich';
 import { pollHref } from '@/lib/routes';
 
 import { useSharePoll } from '../hooks/useSharePoll';
-import type { Audience } from '../schema';
-import { isPublic } from '../status';
 import { LikeHeart } from './LikeHeart';
 import { PollQrDialog, PollShareMenuItems } from './PollShareMenuItems';
 
@@ -29,8 +26,6 @@ type PollFooterProps = {
 	pollId: string;
 	title: string;
 	turnout: number | undefined;
-	/** Unlisted and Invite-only say so after the turnout: "18 voted" + gap + "invite only". Public says nothing. */
-	audience?: Audience;
 	/** Unknown until the discussion has been opened once. */
 	commentCount?: number;
 	/** On the poll page Comments leads down to the discussion; elsewhere to the poll page's. */
@@ -46,12 +41,11 @@ type PollFooterProps = {
 	onReport?: () => void;
 };
 
-/** Turnout (and a non-Public Audience), comments, save, share and a ••• menu (QR code, LINE, report). Turnout shows in every state. */
+/** Turnout, comments, save, share and a ••• menu (QR code, LINE, report). Turnout shows in every state. */
 export function PollFooter({
 	pollId,
 	title,
 	turnout,
-	audience,
 	commentCount,
 	isPage,
 	bookmarked,
@@ -78,26 +72,21 @@ export function PollFooter({
 		size: 'xs',
 		className: 'rounded-full px-2 text-caption-1 font-normal',
 	});
-	const meta = [
-		turnout !== undefined &&
-			t('poll.voted', {
-				count: turnout.toLocaleString(toLocaleTag(currentLanguage)),
-			}),
-		!isPublic({ audience }) && t(`poll.audienceMeta.${audience}`),
-	]
-		.filter(Boolean)
-		.join(META_GAP);
+	const voted =
+		turnout === undefined
+			? undefined
+			: t('poll.voted', { count: turnout.toLocaleString(toLocaleTag(currentLanguage)) });
 
 	return (
 		// One 44px row with no divider above it: the card's own padding sets it off. Too narrow for one row
-		// (320px, or a non-Public audience), the actions wrap to a second row on the right
+		// (320px), the actions wrap to a second row on the right
 		<div className="flex flex-wrap items-center gap-x-3 px-5 pt-1 pb-2 text-caption-1 text-muted-foreground md:px-8">
-			{meta && <span className="flex min-h-11 items-center tabular-nums">{meta}</span>}
+			{voted && <span className="flex min-h-11 items-center tabular-nums">{voted}</span>}
 			<Link
 				href={isPage ? '#discussion' : `${pollHref(pollId)}#discussion`}
 				aria-label={commentsLabel}
 				// Leading the row, the pill pulls left so its icon lines up with the card's text
-				className={`${pillClassName} gap-2 ${meta ? '' : '-ml-2'}`}
+				className={`${pillClassName} gap-2 ${voted ? '' : '-ml-2'}`}
 			>
 				<MessageSquare className="size-[18px]" />
 				{/* On phones the count alone, like the heart's: with the words the row sits a few pixels from wrapping,

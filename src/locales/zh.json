@@ -557,10 +557,7 @@
 		"endNowBody": "投票會停止並公開結果，且無法復原。",
 		"endFailed": "無法結束投票，請再試一次。",
 		"audience": {
-			"invite-only": "僅限受邀者"
-		},
-		"audienceMeta": {
-			"unlisted": "僅限連結",
+			"unlisted": "知道連結的人",
 			"invite-only": "僅限受邀者"
 		},
 		"moreActions": "「{title}」的更多動作",
