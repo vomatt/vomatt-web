@@ -446,7 +446,7 @@
 		"resultsTie": "Tie",
 		"closingSoon": "Closing soon",
 		"resultsInEmpty": "No results yet.",
-		"resultsInEmptyHint": "When a poll you voted in ends, its result shows up here.",
+		"resultsInEmptyHint": "When a poll you voted in, created or commented on ends, its result shows up here.",
 		"closingSoonEmpty": "Nothing closes in the next day.",
 		"closingSoonEmptyHint": "Open polls show up here on their last day.",
 		"askTitle": "Got a question for everyone?",
