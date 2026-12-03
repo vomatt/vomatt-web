@@ -290,12 +290,18 @@ export function CommentThread({ thread, pollId, viewerId, viewer, requireAuth, r
 				}}
 			/>
 
-			{thread.status === 'loading' && (
-				<div className="space-y-3" aria-busy>
-					<Skeleton className="h-12 rounded-lg" />
-					<Skeleton className="h-12 rounded-lg" />
-				</div>
-			)}
+			{/* As tall as what loads when the Poll's count says: the empty line, or a one-line comment's 83px per
+			    comment with the list's 20px between (up to five; replies count too), so what's below barely moves */}
+			{thread.status === 'loading' &&
+				(thread.total === 0 ? (
+					<Skeleton aria-busy className="h-5 w-64 max-w-full rounded-lg" />
+				) : (
+					<div className="space-y-5" aria-busy>
+						{Array.from({ length: Math.min(thread.total ?? 2, 5) }, (_, i) => (
+							<Skeleton key={i} className="h-[83px] rounded-lg" />
+						))}
+					</div>
+				))}
 
 			{thread.status === 'error' && (
 				<p className="text-caption-1 text-muted-foreground">
@@ -317,10 +323,15 @@ export function CommentThread({ thread, pollId, viewerId, viewer, requireAuth, r
 					<AnimatePresence initial={false}>
 						{thread.comments.map((comment) => (
 							// Off-screen comments skip layout and paint, so a long loaded list still scrolls smoothly.
-							// The li spans the 8px Unfold leaves past each edge, so containment clips nothing it draws
+							// The li spans the 8px Unfold leaves past each edge, so containment clips nothing it draws.
+							// A comment posted here unfolds on screen; the estimate would show for a frame at its full 160px
 							<li
 								key={thread.keyOf(comment.id)}
-								className="-mx-2 px-2 [contain-intrinsic-size:auto_160px] [content-visibility:auto]"
+								className={cn(
+									'-mx-2 px-2',
+									!thread.keyOf(comment.id).startsWith('pending-') &&
+										'[contain-intrinsic-size:auto_160px] [content-visibility:auto]'
+								)}
 							>
 								<Unfold>
 									<div className="pt-5">

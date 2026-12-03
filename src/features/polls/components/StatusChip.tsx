@@ -1,7 +1,10 @@
 'use client';
 
+import { useState } from 'react';
+
 import { Clock } from '@/components/ui/SvgIcons';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { serverNow } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
 import { chipClassName } from '../chip';
@@ -32,15 +35,21 @@ type StatusChipProps = {
 
 /** Tint, an ink dot (a clock while closing) and words, so status never rests on color alone. */
 export function StatusChip({ status, poll, time, onCard = false }: StatusChipProps) {
-	const { t } = useLanguage();
+	const { t, currentLanguage } = useLanguage();
 	const clock = useViewerClock();
+	const [renderedAt] = useState(serverNow);
 	// The word needs no clock, so an `elsewhere` chip renders on the server too
 	const label = time === 'elsewhere' ? statusWord(status, t) : clock && pollTiming(poll, status, clock).chip;
 
-	// Times depend on the browser's clock and time zone; hold the chip's
-	// height until then so the row doesn't grow after hydration
+	// Times depend on the browser's clock and time zone; until then the same words in the server's
+	// zone, hidden, hold the chip's height and (near enough) its width, so nothing beside it moves
+	// after hydration. The key swaps the element then: React keeps a suppressed mismatch's server text
 	if (!label) {
-		return <span aria-hidden className={cn(chipClassName, 'invisible')}>&nbsp;</span>;
+		return (
+			<span key="held" aria-hidden suppressHydrationWarning className={cn(chipClassName, 'invisible')}>
+				{pollTiming(poll, status, { now: renderedAt, language: currentLanguage, t }).chip}
+			</span>
+		);
 	}
 
 	if (onCard && (status === 'open' || status === 'closing')) {

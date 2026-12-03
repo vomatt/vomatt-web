@@ -10,6 +10,13 @@ jest.mock('next/link', () => {
 });
 jest.mock('@/contexts/LanguageContext', () => require('../../helpers/mockLanguage'));
 
+// False stands in for the server render and hydration
+let mockHydrated = true;
+jest.mock('@/hooks/useHydrated', () => ({ useHydrated: () => mockHydrated }));
+afterEach(() => {
+	mockHydrated = true;
+});
+
 const HOUR = 3600_000;
 const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
 
@@ -72,6 +79,14 @@ describe('PollAbout', () => {
 		expect(screen.getByText('Results')).toBeInTheDocument();
 		// Opened 48h ago, ends in 24h
 		expect(screen.getByRole('progressbar', { name: 'Voting window' })).toHaveAttribute('aria-valuenow', '67');
+	});
+
+	it('keeps the date rows and the bar before hydration, so the card is as tall then', () => {
+		mockHydrated = false;
+		render(<PollAbout poll={poll} />);
+		expect(screen.getByText('Opened')).toBeInTheDocument();
+		expect(screen.getByText('Results')).toBeInTheDocument();
+		expect(screen.getByRole('progressbar', { name: 'Voting window' })).toBeInTheDocument();
 	});
 
 	it('turns to the Ended line when the end passes while it is on screen', () => {
