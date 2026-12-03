@@ -223,11 +223,16 @@ export default function AccountSettings({
 					</div>
 					<Link href="/settings/devices" className={rowLinkClassName}>
 						<RowText title={t('sessions.title')} body={t('sessions.body')} />
-						{deviceCount !== null && (
-							<span className="text-body-4 whitespace-nowrap text-muted-foreground">
-								{countText(t, 'settings.deviceCount', deviceCount, currentLanguage)}
-							</span>
-						)}
+						{/* Keeps its room while the count loads, so the row's text doesn't rewrap when it arrives */}
+						<span
+							aria-hidden={deviceCount === null}
+							className={cn(
+								'text-body-4 whitespace-nowrap text-muted-foreground tabular-nums',
+								deviceCount === null && 'invisible'
+							)}
+						>
+							{countText(t, 'settings.deviceCount', deviceCount ?? 1, currentLanguage)}
+						</span>
 						<ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
 					</Link>
 				</SettingsCard>

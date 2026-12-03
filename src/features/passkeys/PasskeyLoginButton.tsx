@@ -4,8 +4,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useHydrated } from '@/hooks/useHydrated';
 import type { AuthErrorKey } from '@/lib/api/auth-errors';
 import { getPasskeyLoginOptions, verifyPasskeyLogin } from '@/lib/api/services/auth';
+import { cn } from '@/lib/utils';
 
 import { isPasskeyCancelled, PasskeyRefusedError, requestPasskey } from './request';
 import { useSupportsPasskeys } from './support';
@@ -30,6 +32,7 @@ type PasskeyLoginButtonProps = {
  */
 export function PasskeyLoginButton({ onSignedIn, onError, autofill: offersAutofill = true }: PasskeyLoginButtonProps) {
 	const { t } = useLanguage();
+	const isHydrated = useHydrated();
 	const isSupported = useSupportsPasskeys();
 	const [isSigningIn, setIsSigningIn] = useState(false);
 	const autofill = useRef<{ controller: AbortController; done: Promise<void> } | null>(null);
@@ -128,12 +131,14 @@ export function PasskeyLoginButton({ onSignedIn, onError, autofill: offersAutofi
 		}
 	};
 
-	if (!isSupported) return null;
+	// Support is known only in the browser. Until then the button holds its place unseen, so the form
+	// below doesn't drop when it shows; only a browser without passkeys closes the gap
+	if (isHydrated && !isSupported) return null;
 	return (
 		<Button
 			type="button"
 			variant="outline"
-			className="mt-2 w-full"
+			className={cn('mt-2 w-full', !isHydrated && 'invisible')}
 			loading={isSigningIn}
 			onPointerDown={loginOptions}
 			onFocus={loginOptions}

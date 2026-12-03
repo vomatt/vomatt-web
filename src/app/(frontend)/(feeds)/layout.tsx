@@ -17,8 +17,9 @@ export default async function FeedsLayout({ children }: { children: ReactNode })
 	return (
 		<Refreshable>
 			<PageShell className="pt-0 md:pt-0" rail={<HomeRail signedIn={signedIn} />}>
-				{/* Holds the feed too: the pill bar sticks only within this box */}
-				<div className="flex w-full max-w-feed flex-1 flex-col">
+				{/* Holds the feed too: the pill bar sticks only within this box. Below xl it fills the screen, so the
+				    rail under it stays off screen whether the feed is loading, empty or short */}
+				<div className="flex w-full max-w-feed flex-1 flex-col max-xl:min-h-[calc(100svh-var(--header-height))]">
 					<HomepageHeader
 						tags={tags.map(({ name, slug }) => ({ name, slug }))}
 						signedIn={signedIn}
