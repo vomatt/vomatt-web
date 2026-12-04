@@ -130,12 +130,11 @@ export async function getFollowingFeed(cursor?: string | null, size = 10) {
 }
 
 /**
- * Polls whose results are out and that the viewer is involved in (created, voted in, invited to, or bookmarked or
- * commented on before they ended), most recently revealed first, each with its `unread` flag: exactly the Polls
- * behind their Ended Notifications. The API leaves out Polls still sealed, so no filtering here.
+ * Public Polls whose results are out, site-wide, most recently revealed first, as the viewer: with their Ballots,
+ * without people they blocked. The API leaves out Polls still sealed, Cancelled or with no votes, so no filtering here.
  */
 export async function getResultsInFeed(cursor?: string | null, size = 10): Promise<CursorPage<Poll>> {
-	return PollPage.parse(await apiClient(`/votes/my/results?${pageParams(cursor, size)}`));
+	return fetchPollPage('/votes/results', pageParams(cursor, size), { asViewer: true });
 }
 
 /** Open Polls ending within a day, soonest first, as the viewer: with their Ballots, without people they blocked. */

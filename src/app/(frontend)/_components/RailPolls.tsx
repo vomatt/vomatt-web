@@ -10,7 +10,7 @@ const RAIL_SIZE = 3;
 export const getFirstPage = cache((feed: FeedKind) => loadFeed(feed, null));
 
 /**
- * The first few of the Results are in and Closing soon feeds, and whether a result is unread.
+ * The first few of the Results are in and Closing soon feeds.
  * A list that fails comes back empty. Cached per request, so the rail and the pills share it.
  */
 export const getRailPolls = cache(async () => {
@@ -18,11 +18,9 @@ export const getRailPolls = cache(async () => {
 		getFirstPage('resultsIn').catch(() => null),
 		getFirstPage('closingSoon').catch(() => null),
 	]);
-	const results = resultsIn?.items ?? [];
 	return {
-		resultsIn: results.slice(0, RAIL_SIZE),
+		resultsIn: (resultsIn?.items ?? []).slice(0, RAIL_SIZE),
 		closingSoon: (closingSoon?.items ?? []).slice(0, RAIL_SIZE),
-		resultsUnread: results.some((poll) => poll.unread),
 	};
 });
 

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Fragment, useId } from 'react';
 
 import { useLanguage } from '@/contexts/LanguageContext';
-import { NewMark, UnreadDot } from '@/features/notifications/UnreadDot';
 import { toLocaleTag } from '@/lib/locale';
 import { META_GAP } from '@/lib/rich';
 import { pollHref } from '@/lib/routes';
@@ -19,19 +18,13 @@ import { DecidedText, decidedWinners } from './PollMeta';
 
 export type SideCardKind = RailFeedKind;
 
-const TITLE_WEIGHT: Record<SideCardKind, (poll: Poll) => string> = {
-	// Read titles drop to 400 so the unread ones (600, the dot, "new") stand out
-	resultsIn: (poll) => (poll.unread ? 'font-semibold' : 'font-normal'),
-	closingSoon: () => 'font-medium',
-};
-
 type PollSideCardProps = {
-	/** resultsIn: Ended Polls the viewer voted in, what each decided and unread dots. closingSoon: Open Polls and when each ends. */
+	/** resultsIn: Public Polls whose results are out and what each decided. closingSoon: Open Polls and when each ends. */
 	kind: SideCardKind;
 	polls: Poll[];
 };
 
-/** A side card of linked Polls, each with its turnout and an unread dot when it has one. Its title opens the whole feed. */
+/** A side card of linked Polls, each with its turnout. Its title opens the whole feed. */
 export function PollSideCard({ kind, polls }: PollSideCardProps) {
 	const { t } = useLanguage();
 	const headingId = useId();
@@ -65,7 +58,7 @@ export function PollSideCard({ kind, polls }: PollSideCardProps) {
 	);
 }
 
-/** A Poll's title, unread dot and meta line: when it ends or what it decided, then its turnout. */
+/** A Poll's title and meta line: when it ends or what it decided, then its turnout. */
 function PollSideText({ kind, poll }: { kind: SideCardKind; poll: Poll }) {
 	const { t, currentLanguage } = useLanguage();
 	const clock = useViewerClock();
@@ -80,18 +73,7 @@ function PollSideText({ kind, poll }: { kind: SideCardKind; poll: Poll }) {
 
 	return (
 		<span className="min-w-0 flex-1">
-			{/* The dot trails the title, so titles share one left edge whether read or not */}
-			<span className="flex min-w-0 items-start gap-2">
-				<span
-					className={cn(
-						'min-w-0 line-clamp-2 text-body-3 leading-snug tracking-title text-foreground',
-						TITLE_WEIGHT[kind](poll)
-					)}
-				>
-					{poll.title}
-				</span>
-				{poll.unread && <UnreadDot label={t('notifications.unread')} className="mt-1.5 shrink-0" />}
-			</span>
+			<span className="line-clamp-2 text-body-3 leading-snug font-medium tracking-title text-foreground">{poll.title}</span>
 			<span
 				className={cn(
 					'mt-0.5 block text-caption-1 text-muted-foreground',
@@ -104,12 +86,6 @@ function PollSideText({ kind, poll }: { kind: SideCardKind; poll: Poll }) {
 						{part}
 					</Fragment>
 				))}
-				{poll.unread && (
-					<>
-						{META_GAP}
-						<NewMark className="font-sans" />
-					</>
-				)}
 			</span>
 		</span>
 	);
