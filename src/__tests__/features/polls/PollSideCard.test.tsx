@@ -37,36 +37,18 @@ describe('PollSideCard', () => {
 		expect(within(heading).getByRole('link', { name: title })).toHaveAttribute('href', href);
 	});
 
-	it('marks an unread Poll with a labelled dot', () => {
-		render(<PollSideCard kind="resultsIn" polls={[{ ...poll, unread: true }, { ...poll, id: 'poll-2' }]} />);
-		expect(screen.getAllByText('Unread')).toHaveLength(1);
-	});
-
-	it('says "new" in the meta of an unread Poll only', () => {
-		render(<PollSideCard kind="resultsIn" polls={[{ ...poll, unread: true }, { ...poll, id: 'poll-2' }]} />);
-		const [unread, read] = within(screen.getByRole('list')).getAllByRole('link');
-		expect(within(unread).getByText('new')).toBeInTheDocument();
-		expect(within(read).queryByText('new')).not.toBeInTheDocument();
-	});
-
 	it('says the turnout alone for Results are in, without a time', () => {
 		render(<PollSideCard kind="resultsIn" polls={[poll]} />);
 		expect(screen.getByText('1,502 voted')).toBeInTheDocument();
 		expect(screen.queryByText(/ends in/)).not.toBeInTheDocument();
 	});
 
-	it('weighs unread titles over read ones in Results are in', () => {
-		render(<PollSideCard kind="resultsIn" polls={[{ ...poll, unread: true, title: 'Unread one' }, { ...poll, id: 'poll-2', title: 'Read one' }]} />);
-		expect(screen.getByText('Unread one')).toHaveClass('font-semibold');
-		expect(screen.getByText('Read one')).toHaveClass('font-normal');
-	});
-
 	it('says what each Poll in Results are in decided, before its turnout', () => {
-		const won = { ...ended, unread: true, options: [{ id: 'a', text: 'Yes', votes: 600 }, { id: 'b', text: 'No', votes: 214 }] };
+		const won = { ...ended, options: [{ id: 'a', text: 'Yes', votes: 600 }, { id: 'b', text: 'No', votes: 214 }] };
 		const tie = { ...ended, id: 'poll-2', options: [{ id: 'a', text: 'Yes', votes: 6 }, { id: 'b', text: 'No', votes: 6 }] };
 		render(<PollSideCard kind="resultsIn" polls={[won, tie]} />);
 		const [wonLink, tieLink] = within(screen.getByRole('list')).getAllByRole('link');
-		expect(visibleText(within(wonLink).getByText(/won/))).toBe(`Yes won${META_GAP}1,502 voted${META_GAP}new`);
+		expect(visibleText(within(wonLink).getByText(/won/))).toBe(`Yes won${META_GAP}1,502 voted`);
 		expect(within(tieLink).getByText(/voted/).textContent).toBe(`Tie${META_GAP}1,502 voted`);
 	});
 

@@ -7,7 +7,6 @@ import { getPopularTags } from '@/features/polls/service';
 
 import { HomepageHeader } from '../_components/HomepageHeader';
 import { HomeRail } from '../_components/HomeRail';
-import { getRailPolls } from '../_components/RailPolls';
 
 /** For you, Following, Results are in and Closing soon share the pills and rail, so switching feeds swaps only the feed. */
 export default async function FeedsLayout({ children }: { children: ReactNode }) {
@@ -22,7 +21,6 @@ export default async function FeedsLayout({ children }: { children: ReactNode })
 					<HomepageHeader
 						tags={tags.map(({ name, slug }) => ({ name, slug }))}
 						signedIn={signedIn}
-						resultsUnread={signedIn ? getRailPolls().then((rail) => rail.resultsUnread) : undefined}
 					/>
 					{children}
 				</div>

@@ -285,17 +285,17 @@ describe('getMyPolls()', () => {
 });
 
 describe('getResultsInFeed()', () => {
-	it('reads the viewer\'s results-in list as it comes, with the next cursor', async () => {
+	it('asks as the viewer for public results site-wide, with the next cursor', async () => {
 		mockApiClient.mockResolvedValue(page([oldPoll], 'c2'));
 		const result = await getResultsInFeed();
 		expect(result).toEqual({ items: [expect.objectContaining({ id: 'poll-1' })], nextCursor: 'c2' });
-		expect(mockApiClient).toHaveBeenCalledWith('/votes/my/results?limit=10');
+		expect(mockApiClient).toHaveBeenCalledWith('/votes/results?limit=10', expect.objectContaining({ auth: 'optional' }));
 	});
 
 	it('keeps a poll the viewer holds no Ballot in', async () => {
 		mockApiClient.mockResolvedValue(page([{ ...oldPoll, id: 'poll-8', myOptionId: null }]));
 		expect((await getResultsInFeed('c1')).items.map((p) => p.id)).toEqual(['poll-8']);
-		expect(mockApiClient).toHaveBeenCalledWith('/votes/my/results?limit=10&cursor=c1');
+		expect(mockApiClient).toHaveBeenCalledWith('/votes/results?limit=10&cursor=c1', expect.objectContaining({ auth: 'optional' }));
 	});
 });
 
@@ -326,7 +326,7 @@ describe('loadFeed()', () => {
 	it.each([
 		['forYou', '/votes?limit=10&tag=work'],
 		['following', '/votes/following?limit=10'],
-		['resultsIn', '/votes/my/results?limit=10'],
+		['resultsIn', '/votes/results?limit=10'],
 		['closingSoon', '/votes?limit=10&sort=closing'],
 	] as const)('reads %s from its list', async (feed, url) => {
 		mockApiClient.mockResolvedValue(page([]));

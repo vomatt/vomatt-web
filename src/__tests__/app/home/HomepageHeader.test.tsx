@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { HomepageHeader } from '@/app/(frontend)/_components/HomepageHeader';
 import { TopicFollowButton } from '@/app/(frontend)/_components/TopicFollowButton';
@@ -122,13 +122,5 @@ describe('HomepageHeader', () => {
 		expect(closing.closest('li')).not.toHaveClass('xl:hidden');
 		expect(screen.getByRole('link', { name: 'For you' })).not.toHaveAttribute('aria-current');
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Closing soon');
-	});
-
-	it('marks the Results are in pill once the unread check streams in', async () => {
-		const { unmount } = await act(async () => render(<HomepageHeader tags={tags} signedIn resultsUnread={Promise.resolve(true)} />));
-		expect(screen.getByRole('link', { name: /Results are in/ })).toHaveTextContent('Unread');
-		unmount();
-		await act(async () => render(<HomepageHeader tags={tags} signedIn resultsUnread={Promise.resolve(false)} />));
-		expect(screen.getByRole('link', { name: 'Results are in' })).not.toHaveTextContent('Unread');
 	});
 });

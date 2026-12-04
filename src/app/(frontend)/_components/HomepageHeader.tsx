@@ -1,13 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, use } from 'react';
 
 import { LoginPrompt } from '@/components/LoginPrompt';
 import { StickyBar } from '@/components/StickyBar';
 import { buttonVariants } from '@/components/ui/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { UnreadDot } from '@/features/notifications/UnreadDot';
 import {
 	FEED_KINDS,
 	FEEDS,
@@ -22,8 +20,6 @@ type HomepageHeaderProps = {
 	tags: Pick<TagDto, 'name' | 'slug'>[];
 	/** Signed-in viewers get the Following, Results are in and Closing soon feeds; guests get the login prompt above the topics. */
 	signedIn?: boolean;
-	/** Whether a result is unread, for the Results are in pill's dot; streamed so the feed doesn't wait on it. */
-	resultsUnread?: Promise<boolean>;
 };
 
 type PillLink = {
@@ -31,14 +27,13 @@ type PillLink = {
 	href: string;
 	isActive?: boolean;
 	className?: string;
-	dot?: Promise<boolean>;
 };
 
 /**
  * Feed and topic pills over the feed. Each is a link, so a feed or topic can be shared and server-rendered.
  * It sits in the feeds' layout and stays mounted across them, so it reads the current feed and topic from the URL.
  */
-export function HomepageHeader({ tags, signedIn, resultsUnread }: HomepageHeaderProps) {
+export function HomepageHeader({ tags, signedIn }: HomepageHeaderProps) {
 	const { t } = useLanguage();
 	const pathname = usePathname();
 	const feed = FEED_KINDS.find((kind) => FEEDS[kind].href === pathname) ?? 'forYou';
@@ -55,7 +50,6 @@ export function HomepageHeader({ tags, signedIn, resultsUnread }: HomepageHeader
 			isActive,
 			// From xl the rail's card titles link to these feeds, so their pills show there only while current
 			className: isRailFeed(kind) && !isActive ? 'xl:hidden' : undefined,
-			dot: kind === 'resultsIn' ? resultsUnread : undefined,
 		};
 	});
 	const topics: PillLink[] = tags.map((tag) => ({
@@ -64,7 +58,7 @@ export function HomepageHeader({ tags, signedIn, resultsUnread }: HomepageHeader
 		isActive: tag.slug === activeTag,
 	}));
 	const pillClass = 'rounded-full px-3.5 text-caption-1';
-	const renderLink = ({ label, href, isActive, className, dot }: PillLink) => (
+	const renderLink = ({ label, href, isActive, className }: PillLink) => (
 		<li key={href} className={cn('shrink-0', className)}>
 			<Link
 				href={href}
@@ -77,11 +71,6 @@ export function HomepageHeader({ tags, signedIn, resultsUnread }: HomepageHeader
 				})}
 			>
 				{label}
-				{dot && (
-					<Suspense>
-						<StreamedUnreadDot unread={dot} />
-					</Suspense>
-				)}
 			</Link>
 		</li>
 	);
@@ -110,9 +99,4 @@ export function HomepageHeader({ tags, signedIn, resultsUnread }: HomepageHeader
 			</StickyBar>
 		</>
 	);
-}
-
-function StreamedUnreadDot({ unread }: { unread: Promise<boolean> }) {
-	const { t } = useLanguage();
-	return use(unread) ? <UnreadDot label={t('notifications.unread')} /> : null;
 }
