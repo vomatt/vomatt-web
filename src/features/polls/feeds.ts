@@ -1,3 +1,10 @@
+import type { CursorPage } from '@/lib/api/cursor';
+
+import type { Poll } from './schema';
+
+/** A page of a home feed. For you marks the first Poll of its results phase with `resultsFrom`. */
+export type FeedPage = CursorPage<Poll> & { resultsFrom?: string };
+
 /** The home page's feeds, in the order their pills show. Every one but For you needs sign-in. */
 export type FeedKind = 'forYou' | 'following' | 'resultsIn' | 'closingSoon';
 

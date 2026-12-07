@@ -17,7 +17,7 @@ import {
 import { FEED_TAG, POLLS_TAG, pollTag } from './cache';
 import { isSearchable } from './constants';
 import type { ActionResult } from './errors';
-import type { FeedKind } from './feeds';
+import type { FeedKind, FeedPage } from './feeds';
 import { personPath } from './invitees';
 import {
 	type Comment,
@@ -42,7 +42,7 @@ import {
 	type Voter,
 	VoterSchema,
 } from './schema';
-import { derivePollStatus } from './status';
+import { derivePollStatus, getTurnout, isCancelled, isRevealed } from './status';
 
 // One Poll the app can't read is left out of a list, not the whole page
 const PollPage = cursorPageSchema(PollSchema, { skipInvalid: true });
@@ -153,26 +153,35 @@ export async function getClosingSoonFeed(cursor?: string | null, size = 10): Pro
 /** A For you cursor in this phase reads results: `r:` alone is their first page. */
 const RESULTS_PHASE = 'r:';
 
-/** Public Polls whose results are out, most recently revealed first; a topic's Ended Polls stand in, as that list takes no topic. */
-async function getForYouResults(cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
+/**
+ * Public Polls whose results are out, most recently revealed first; a topic's Ended Polls stand in, as that list
+ * takes no topic. Those come by end time and include what `/votes/results` leaves out (sealed, Cancelled, no
+ * Turnout), so they are filtered here; the cursor is the unfiltered page's. `resultsFrom` marks the first one.
+ */
+async function getForYouResults(cursor: string | null, tag?: string): Promise<FeedPage> {
 	const page = tag
 		? await getPolls({ status: 'ended', tag }, cursor, 10, { asViewer: true })
 		: await fetchPollPage('/votes/results', pageParams(cursor, 10), { asViewer: true });
-	return { ...page, nextCursor: page.nextCursor && RESULTS_PHASE + page.nextCursor };
+	const items = tag
+		? page.items.filter((poll) => isRevealed(poll) && !isCancelled(poll) && getTurnout(poll) !== 0)
+		: page.items;
+	return { items, nextCursor: page.nextCursor && RESULTS_PHASE + page.nextCursor, resultsFrom: items[0]?.id };
 }
 
 /** For you: the Open feed, then Polls whose results are out, so it ends only when they do. */
-async function getForYouFeed(cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
+async function getForYouFeed(cursor: string | null, tag?: string): Promise<FeedPage> {
 	if (cursor?.startsWith(RESULTS_PHASE)) return getForYouResults(cursor.slice(RESULTS_PHASE.length) || null, tag);
 	const page = await getFeed(cursor, 10, tag);
 	if (page.nextCursor) return page;
-	// Open Polls ran out: the first page of results comes in the same request, not one load later
-	const results = await getForYouResults(null, tag);
-	return { items: [...page.items, ...results.items], nextCursor: results.nextCursor };
+	// Open Polls ran out: the first page of results comes in the same request, not one load later. If it fails, the
+	// Open Polls still show and Load more asks for the results again
+	const results = await getForYouResults(null, tag).catch(() => null);
+	if (!results) return { items: page.items, nextCursor: RESULTS_PHASE };
+	return { ...results, items: [...page.items, ...results.items] };
 }
 
 /** A page of one of the home page's feeds; `tag` filters For you to a topic. */
-export async function loadFeed(feed: FeedKind, cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
+export async function loadFeed(feed: FeedKind, cursor: string | null, tag?: string): Promise<FeedPage> {
 	switch (feed) {
 		case 'forYou':
 			return getForYouFeed(cursor, tag);
