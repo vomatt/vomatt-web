@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { JsonLd } from '@/components/JsonLd';
 import { getMyProfile, getUserSession } from '@/data/auth';
 import { DEFAULT_SITE_NAME } from '@/data/constants';
-import { getFeed, getFollowedTags, getTagBySlug } from '@/features/polls/service';
+import { getFollowedTags, getTagBySlug, loadFeed } from '@/features/polls/service';
 import { getServerMessages } from '@/lib/getServerLocale';
 import { interpolate } from '@/lib/interpolate';
 import { pageOpenGraph } from '@/lib/pageOpenGraph';
@@ -63,7 +63,7 @@ export default async function Page({ searchParams }: Props) {
 async function Feed({ tag, viewerId }: { tag: string | undefined; viewerId: string | undefined }) {
 	const [profile, firstPage, [topic, followedTags] = []] = await Promise.all([
 		getMyProfile(),
-		getFeed(null, 10, tag).catch(() => null),
+		loadFeed('forYou', null, tag).catch(() => null),
 		// Only a topic's page offers Follow
 		viewerId && tag ? Promise.all([getTagBySlug(tag), getFollowedTags()]) : undefined,
 	]);

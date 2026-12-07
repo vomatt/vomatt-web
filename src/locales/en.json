@@ -440,6 +440,8 @@
 		"topics": "Topics",
 		"feedFailed": "Couldn’t load polls right now.",
 		"topicEmpty": "No polls on this topic yet.",
+		"feedCaughtUp": "You’re all caught up on polls you can vote in",
+		"feedLatestResults": "Latest results",
 		"createFirst": "Create the first poll",
 		"joinToCreate": "Join to start a poll",
 		"resultsIn": "Results are in",

@@ -56,6 +56,57 @@ describe('PollFeedList', () => {
 		expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
 	});
 
+	describe('For you dividers', () => {
+		const open = (id: string, extra: Partial<Poll> = {}) =>
+			({ id, active: true, votingActive: true, startTime: '2020-01-01T00:00:00Z', endTime: '2999-01-01T00:00:00Z', creatorId: 'other', ...extra }) as Poll;
+		const ended = (id: string) => ({ id, active: false, startTime: '2020-01-01T00:00:00Z', creatorId: 'other' }) as Poll;
+		const rows = () => Array.from(screen.getByTestId('cFeedList').children, (row) => row.textContent);
+		// What getForYouFeed returns once the Open Polls run out: them, then the first results page, marked
+		const lastPage = {
+			items: [open('o1'), open('v1', { myOptionId: 'x' }), open('m1', { creatorId: 'me' }), ended('e1')],
+			nextCursor: 'r:c2',
+			resultsFrom: 'e1',
+		};
+		const caughtUp = 'You’re all caught up on polls you can vote in';
+
+		it('marks where the viewer has seen every poll they can vote in, then where results start', () => {
+			render(<PollFeedList initialPage={lastPage} viewerId="me" />);
+			expect(rows()).toEqual(['o1', caughtUp, 'v1', 'm1', 'Latest results', 'e1']);
+		});
+
+		it.each([
+			['a guest', undefined, undefined],
+			['a topic', 'me', 'work'],
+		])('has one tier for %s, so only results get a divider', (_, viewerId, tag) => {
+			render(<PollFeedList initialPage={lastPage} viewerId={viewerId} tag={tag} />);
+			expect(rows()).toEqual(['o1', 'v1', 'm1', 'Latest results', 'e1']);
+		});
+
+		it('puts no divider before a poll that ended while the Open Polls go on', async () => {
+			render(<PollFeedList initialPage={{ items: [open('o1'), ended('gone')], nextCursor: 'c1' }} viewerId="me" />);
+			expect(rows()).toEqual(['o1', 'gone']);
+
+			// The next page ends the Open Polls; results bring the ended one again, and it keeps its place
+			mockLoadFeed.mockResolvedValueOnce({
+				items: [open('o2', { myOptionId: 'x' }), ended('gone'), ended('e1')],
+				nextCursor: null,
+				resultsFrom: 'gone',
+			});
+			await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Load more' })));
+			expect(rows()).toEqual(['o1', 'gone', caughtUp, 'o2', 'Latest results', 'e1']);
+		});
+
+		it('starts with both dividers when nothing is left to vote in', () => {
+			render(<PollFeedList initialPage={{ items: [ended('e1')], nextCursor: null, resultsFrom: 'e1' }} viewerId="me" />);
+			expect(rows()).toEqual([caughtUp, 'Latest results', 'e1']);
+		});
+
+		it('leaves other feeds without dividers', () => {
+			render(<PollFeedList initialPage={lastPage} viewerId="me" feed="resultsIn" />);
+			expect(rows()).toEqual(['o1', 'v1', 'm1', 'e1']);
+		});
+	});
+
 	describe('after more pages loaded', () => {
 		const poll = (id: string) => ({ id }) as Poll;
 		const first = { items: [poll('a1')], nextCursor: 'c1' };

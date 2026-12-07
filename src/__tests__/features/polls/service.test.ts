@@ -333,6 +333,49 @@ describe('loadFeed()', () => {
 		await loadFeed(feed, null, 'work');
 		expect(mockApiClient.mock.calls[0][0]).toBe(url);
 	});
+
+	describe('For you', () => {
+		it('goes on to results in the same request once the Open feed ends, marking the phase in the cursor', async () => {
+			mockApiClient.mockResolvedValueOnce(page([newPoll])).mockResolvedValueOnce(page([oldPoll], 'c2'));
+			expect(await loadFeed('forYou', 'c1')).toMatchObject({
+				items: [{ id: newPoll.id }, { id: 'poll-1' }],
+				nextCursor: 'r:c2',
+				resultsFrom: 'poll-1',
+			});
+			expect(mockApiClient.mock.calls[1]).toEqual(['/votes/results?limit=10', expect.objectContaining({ auth: 'optional' })]);
+
+			mockApiClient.mockResolvedValueOnce(page([]));
+			expect(await loadFeed('forYou', 'r:c2')).toEqual({ items: [], nextCursor: null });
+			expect(mockApiClient.mock.calls[2][0]).toBe('/votes/results?limit=10&cursor=c2');
+		});
+
+		it('keeps the Open feed\'s own cursor while it has more', async () => {
+			mockApiClient.mockResolvedValueOnce(page([newPoll], 'c2'));
+			expect(await loadFeed('forYou', null)).toEqual({ items: [expect.objectContaining({ id: newPoll.id })], nextCursor: 'c2' });
+		});
+
+		it('still shows the Open Polls when the results fail, and asks for them again on Load more', async () => {
+			mockApiClient.mockResolvedValueOnce(page([newPoll])).mockRejectedValueOnce(new ApiError('Down', 500));
+			expect(await loadFeed('forYou', null)).toEqual({ items: [expect.objectContaining({ id: newPoll.id })], nextCursor: 'r:' });
+
+			mockApiClient.mockResolvedValueOnce(page([oldPoll]));
+			expect(await loadFeed('forYou', 'r:')).toMatchObject({ items: [{ id: 'poll-1' }], resultsFrom: 'poll-1' });
+			expect(mockApiClient.mock.calls[2][0]).toBe('/votes/results?limit=10');
+		});
+
+		it('reads a topic\'s Ended Polls for its results, leaving out what the results list would', async () => {
+			const sealed = { ...oldPoll, id: 'sealed', revealAt: '2999-01-01T00:00:00Z' };
+			const cancelled = { ...oldPoll, id: 'cancelled', endTime: oldPoll.startTime };
+			const noTurnout = { ...oldPoll, id: 'none', totalVotes: 0 };
+			mockApiClient.mockResolvedValueOnce(page([sealed, cancelled, noTurnout, oldPoll], 'c3'));
+			expect(await loadFeed('forYou', 'r:', 'work')).toEqual({
+				items: [expect.objectContaining({ id: 'poll-1' })],
+				nextCursor: 'r:c3',
+				resultsFrom: 'poll-1',
+			});
+			expect(mockApiClient.mock.calls[0][0]).toBe('/votes?limit=10&status=ended&tag=work');
+		});
+	});
 });
 
 describe('getAllMyPolls()', () => {
