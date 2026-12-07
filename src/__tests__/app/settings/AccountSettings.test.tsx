@@ -166,7 +166,10 @@ describe('AccountSettings', () => {
 		mockGetSessions.mockResolvedValueOnce({ ok: false, message: 'x' });
 		render(<AccountSettings profile={myProfile} inviteListCount={3} notificationPreferences={preferences} communities={[]} />);
 		await waitFor(() => expect(mockGetSessions).toHaveBeenCalledTimes(2));
-		expect(screen.getByRole('link', { name: /Signed-in devices/ })).not.toHaveTextContent(/\d device/);
+		// Its room is kept, unseen and unread, so the row is as tall with or without the count
+		const held = within(screen.getByRole('link', { name: /Signed-in devices/ })).getByText(/\d device/);
+		expect(held).toHaveClass('invisible');
+		expect(held).toHaveAttribute('aria-hidden', 'true');
 	});
 
 	describe('the Passkeys row', () => {

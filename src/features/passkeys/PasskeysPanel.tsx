@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatPollDate } from '@/features/polls/format';
+import { useHydrated } from '@/hooks/useHydrated';
 import { apiErrorText } from '@/lib/api/error-text';
 import { settle } from '@/lib/api/settle';
 import { foldAway } from '@/lib/motion';
@@ -34,6 +35,7 @@ import { useSupportsPasskeys } from './support';
  */
 export function PasskeysPanel() {
 	const { t, currentLanguage } = useLanguage();
+	const isHydrated = useHydrated();
 	const supportsPasskeys = useSupportsPasskeys();
 	const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
 	const [loadFailed, setLoadFailed] = useState(false);
@@ -82,10 +84,17 @@ export function PasskeysPanel() {
 					</h3>
 					<span className="block text-caption-1 leading-normal text-muted-foreground">{t('passkey.body')}</span>
 				</span>
-				{supportsPasskeys && <AddPasskeyButton onAdded={reload} />}
+				{/* Support is known only in the browser; until then the button holds its place unseen, so the row
+				    doesn't grow (on a phone, by a line) when it shows */}
+				{(!isHydrated || supportsPasskeys) && (
+					<span className={cn(!isHydrated && 'invisible')}>
+						<AddPasskeyButton onAdded={reload} />
+					</span>
+				)}
 			</div>
+			{/* As tall as the line an empty list leaves, the usual result */}
 			{passkeys === null && !loadFailed && (
-				<div className="flex justify-center py-2">
+				<div className="flex h-5 items-center justify-center">
 					<Spinner />
 				</div>
 			)}

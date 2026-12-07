@@ -59,6 +59,12 @@ describe('StatusChip', () => {
 		expect(chip(container)).toHaveAttribute('aria-hidden');
 	});
 
+	it('holds its width too: the hidden chip carries the words it will show', () => {
+		mockHydrated = false;
+		const { container } = render(<StatusChip status="closing" poll={poll} time="inline" />);
+		expect(chip(container)).toHaveTextContent('Ends in 1h');
+	});
+
 	it('says the status word on the server when the time is shown elsewhere', () => {
 		mockHydrated = false;
 		const { container } = render(<StatusChip status="open" poll={poll} time="elsewhere" />);
