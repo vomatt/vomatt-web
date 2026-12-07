@@ -335,12 +335,9 @@ describe('loadFeed()', () => {
 	});
 
 	describe('For you', () => {
-		it('goes on to results once the Open feed ends, marking the phase in the cursor', async () => {
-			mockApiClient.mockResolvedValueOnce(page([newPoll]));
-			expect(await loadFeed('forYou', 'c1')).toMatchObject({ nextCursor: 'r:' });
-
-			mockApiClient.mockResolvedValueOnce(page([oldPoll], 'c2'));
-			expect(await loadFeed('forYou', 'r:')).toMatchObject({ items: [{ id: 'poll-1' }], nextCursor: 'r:c2' });
+		it('goes on to results in the same request once the Open feed ends, marking the phase in the cursor', async () => {
+			mockApiClient.mockResolvedValueOnce(page([newPoll])).mockResolvedValueOnce(page([oldPoll], 'c2'));
+			expect(await loadFeed('forYou', 'c1')).toMatchObject({ items: [{ id: newPoll.id }, { id: 'poll-1' }], nextCursor: 'r:c2' });
 			expect(mockApiClient.mock.calls[1]).toEqual(['/votes/results?limit=10', expect.objectContaining({ auth: 'optional' })]);
 
 			mockApiClient.mockResolvedValueOnce(page([]));

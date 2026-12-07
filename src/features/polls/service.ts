@@ -116,11 +116,7 @@ export async function getPolls(
 	return fetchPollPage('/votes', params, { asViewer });
 }
 
-/**
- * The home feed's Open Polls, with the viewer's Ballots. Signed in as themself without a topic, in two tiers: the
- * Polls they can still vote in, then those they voted in or created (and Pro Polls while their phone is unverified);
- * each tier most recently opened first. Signed out, acting as a community or with a topic, one tier.
- */
+/** The home feed's Open Polls, with the viewer's Ballots; signed in, the ones they can still vote in come first. */
 export async function getFeed(cursor?: string | null, size = 10, tag?: string) {
 	return getPolls({ tag }, cursor, size, { asViewer: true });
 }
@@ -154,26 +150,25 @@ export async function getClosingSoonFeed(cursor?: string | null, size = 10): Pro
 	};
 }
 
-/** Public Polls whose results are out, most recently revealed first, as the viewer. Takes no topic. */
-async function getLatestResults(cursor?: string | null, size = 10): Promise<CursorPage<Poll>> {
-	return fetchPollPage('/votes/results', pageParams(cursor, size), { asViewer: true });
-}
-
 /** A For you cursor in this phase reads results: `r:` alone is their first page. */
 const RESULTS_PHASE = 'r:';
 
+/** Public Polls whose results are out, most recently revealed first; a topic's Ended Polls stand in, as that list takes no topic. */
+async function getForYouResults(cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
+	const page = tag
+		? await getPolls({ status: 'ended', tag }, cursor, 10, { asViewer: true })
+		: await fetchPollPage('/votes/results', pageParams(cursor, 10), { asViewer: true });
+	return { ...page, nextCursor: page.nextCursor && RESULTS_PHASE + page.nextCursor };
+}
+
 /** For you: the Open feed, then Polls whose results are out, so it ends only when they do. */
 async function getForYouFeed(cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
-	if (cursor?.startsWith(RESULTS_PHASE)) {
-		const resultsCursor = cursor.slice(RESULTS_PHASE.length) || null;
-		// The results list takes no topic; a topic's Ended Polls stand in for it
-		const page = tag
-			? await getPolls({ status: 'ended', tag }, resultsCursor, 10, { asViewer: true })
-			: await getLatestResults(resultsCursor);
-		return { items: page.items, nextCursor: page.nextCursor && RESULTS_PHASE + page.nextCursor };
-	}
+	if (cursor?.startsWith(RESULTS_PHASE)) return getForYouResults(cursor.slice(RESULTS_PHASE.length) || null, tag);
 	const page = await getFeed(cursor, 10, tag);
-	return { items: page.items, nextCursor: page.nextCursor ?? RESULTS_PHASE };
+	if (page.nextCursor) return page;
+	// Open Polls ran out: the first page of results comes in the same request, not one load later
+	const results = await getForYouResults(null, tag);
+	return { items: [...page.items, ...results.items], nextCursor: results.nextCursor };
 }
 
 /** A page of one of the home page's feeds; `tag` filters For you to a topic. */

@@ -15,7 +15,7 @@ import { PollCard } from '@/features/polls/components/PollCard';
 import { type FeedKind, FEEDS } from '@/features/polls/feeds';
 import type { Poll } from '@/features/polls/schema';
 import { loadFeed } from '@/features/polls/service';
-import { derivePollStatus } from '@/features/polls/status';
+import { derivePollStatus, holdsBallot } from '@/features/polls/status';
 import { useCursorList } from '@/hooks/useCursorList';
 import { mergeById } from '@/lib/api/cursor';
 import { EASE_OUT_STRONG } from '@/lib/motion';
@@ -70,13 +70,13 @@ export function PollFeedList({
 	// last poll still open: one that ended while the list was up stays among the Open ones
 	const forYou = feed === 'forYou';
 	const openEnd = polls.findLastIndex((poll) => derivePollStatus(poll) !== 'ended') + 1;
-	const resultsAt = forYou && openEnd < polls.length ? openEnd : -1;
+	const resultsAt = forYou ? openEnd : -1;
 	// The second tier (Polls the viewer voted in or created) comes only to the viewer as themself, without a topic.
 	// Known gap: a Pro Poll that is there only because their phone is unverified reads as the first tier, so this
 	// can land a few polls late; the API would have to mark the tier to fix it
 	const caughtUpAt =
 		forYou && viewerId && !acting && !tag
-			? polls.findIndex((poll, index) => poll.myOptionId != null || poll.creatorId === viewerId || index >= openEnd)
+			? polls.findIndex((poll, index) => holdsBallot(poll) || poll.creatorId === viewerId || index >= openEnd)
 			: -1;
 
 	// Load the next page as the reader nears the end; the button stays as a fallback
