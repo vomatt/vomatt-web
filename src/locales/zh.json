@@ -432,6 +432,8 @@
 		"topics": "主題",
 		"feedFailed": "目前無法載入投票。",
 		"topicEmpty": "這個主題還沒有投票。",
+		"feedCaughtUp": "可以投的都看完了",
+		"feedLatestResults": "看看最新出爐的結果",
 		"createFirst": "建立第一個投票",
 		"joinToCreate": "加入後即可發起投票",
 		"resultsIn": "結果出爐",

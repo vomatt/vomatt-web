@@ -116,7 +116,11 @@ export async function getPolls(
 	return fetchPollPage('/votes', params, { asViewer });
 }
 
-/** The home feed: Open Polls, most recently opened first, with the viewer's Ballots. */
+/**
+ * The home feed's Open Polls, with the viewer's Ballots. Signed in as themself without a topic, in two tiers: the
+ * Polls they can still vote in, then those they voted in or created (and Pro Polls while their phone is unverified);
+ * each tier most recently opened first. Signed out, acting as a community or with a topic, one tier.
+ */
 export async function getFeed(cursor?: string | null, size = 10, tag?: string) {
 	return getPolls({ tag }, cursor, size, { asViewer: true });
 }
@@ -150,11 +154,33 @@ export async function getClosingSoonFeed(cursor?: string | null, size = 10): Pro
 	};
 }
 
+/** Public Polls whose results are out, most recently revealed first, as the viewer. Takes no topic. */
+async function getLatestResults(cursor?: string | null, size = 10): Promise<CursorPage<Poll>> {
+	return fetchPollPage('/votes/results', pageParams(cursor, size), { asViewer: true });
+}
+
+/** A For you cursor in this phase reads results: `r:` alone is their first page. */
+const RESULTS_PHASE = 'r:';
+
+/** For you: the Open feed, then Polls whose results are out, so it ends only when they do. */
+async function getForYouFeed(cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
+	if (cursor?.startsWith(RESULTS_PHASE)) {
+		const resultsCursor = cursor.slice(RESULTS_PHASE.length) || null;
+		// The results list takes no topic; a topic's Ended Polls stand in for it
+		const page = tag
+			? await getPolls({ status: 'ended', tag }, resultsCursor, 10, { asViewer: true })
+			: await getLatestResults(resultsCursor);
+		return { items: page.items, nextCursor: page.nextCursor && RESULTS_PHASE + page.nextCursor };
+	}
+	const page = await getFeed(cursor, 10, tag);
+	return { items: page.items, nextCursor: page.nextCursor ?? RESULTS_PHASE };
+}
+
 /** A page of one of the home page's feeds; `tag` filters For you to a topic. */
 export async function loadFeed(feed: FeedKind, cursor: string | null, tag?: string): Promise<CursorPage<Poll>> {
 	switch (feed) {
 		case 'forYou':
-			return getFeed(cursor, 10, tag);
+			return getForYouFeed(cursor, tag);
 		case 'following':
 			return getFollowingFeed(cursor);
 		case 'resultsIn':

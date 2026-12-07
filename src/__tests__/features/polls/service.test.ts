@@ -333,6 +333,32 @@ describe('loadFeed()', () => {
 		await loadFeed(feed, null, 'work');
 		expect(mockApiClient.mock.calls[0][0]).toBe(url);
 	});
+
+	describe('For you', () => {
+		it('goes on to results once the Open feed ends, marking the phase in the cursor', async () => {
+			mockApiClient.mockResolvedValueOnce(page([newPoll]));
+			expect(await loadFeed('forYou', 'c1')).toMatchObject({ nextCursor: 'r:' });
+
+			mockApiClient.mockResolvedValueOnce(page([oldPoll], 'c2'));
+			expect(await loadFeed('forYou', 'r:')).toMatchObject({ items: [{ id: 'poll-1' }], nextCursor: 'r:c2' });
+			expect(mockApiClient.mock.calls[1]).toEqual(['/votes/results?limit=10', expect.objectContaining({ auth: 'optional' })]);
+
+			mockApiClient.mockResolvedValueOnce(page([]));
+			expect(await loadFeed('forYou', 'r:c2')).toEqual({ items: [], nextCursor: null });
+			expect(mockApiClient.mock.calls[2][0]).toBe('/votes/results?limit=10&cursor=c2');
+		});
+
+		it('keeps the Open feed\'s own cursor while it has more', async () => {
+			mockApiClient.mockResolvedValueOnce(page([newPoll], 'c2'));
+			expect(await loadFeed('forYou', null)).toMatchObject({ nextCursor: 'c2' });
+		});
+
+		it('reads a topic\'s Ended Polls for its results', async () => {
+			mockApiClient.mockResolvedValueOnce(page([oldPoll], 'c3'));
+			expect(await loadFeed('forYou', 'r:', 'work')).toMatchObject({ nextCursor: 'r:c3' });
+			expect(mockApiClient.mock.calls[0][0]).toBe('/votes?limit=10&status=ended&tag=work');
+		});
+	});
 });
 
 describe('getAllMyPolls()', () => {

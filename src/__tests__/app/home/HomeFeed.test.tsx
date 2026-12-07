@@ -7,7 +7,7 @@ jest.mock('@/contexts/LanguageContext', () => require('../../helpers/mockLanguag
 const mockSession = jest.fn();
 jest.mock('@/data/auth', () => ({ getMyProfile: async () => null, getUserSession: () => mockSession() }));
 jest.mock('@/features/polls/service', () => ({
-	getFeed: async () => ({ items: [], nextCursor: null }),
+	loadFeed: async () => ({ items: [], nextCursor: null }),
 	getTagBySlug: async (slug: string) => ({ id: 't1', name: 'Housing', slug }),
 	getFollowedTags: async () => ({ ok: true, data: [] }),
 	followTag: jest.fn(),
