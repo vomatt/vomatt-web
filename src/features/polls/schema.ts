@@ -116,6 +116,25 @@ const ApiAudienceSchema = z
 	.enum(['PUBLIC', 'UNLISTED', 'INVITE_ONLY'])
 	.transform((audience) => FROM_API_AUDIENCE[audience]);
 
+/** Gender values a voting condition can ask for; `UNDISCLOSED` is a profile answer, never a condition. */
+export const ELIGIBILITY_GENDERS = ['MALE', 'FEMALE', 'OTHER'] as const;
+/** The Pro report's age bands; age is taken on the day the Poll opens (Asia/Taipei). No under-18 band. */
+export const AGE_BANDS = ['18-29', '30-39', '40-49', '50-59', '60+'] as const;
+
+/**
+ * Who may cast a Ballot, read from each voter's self-declared profile: AND across kinds, OR within one.
+ * A kind not asked is absent. A Poll without conditions has null instead.
+ */
+export const EligibilitySchema = z.object({
+	genders: z.array(z.enum(ELIGIBILITY_GENDERS)).min(1).optional(),
+	ageBands: z.array(z.enum(AGE_BANDS)).min(1).optional(),
+});
+
+/** Whether the viewer may cast a first Ballot; null signed out, without conditions or while acting. */
+export const ViewerEligibilitySchema = z.enum(['ELIGIBLE', 'PROFILE_INCOMPLETE', 'NOT_ELIGIBLE']);
+/** What a `PROFILE_INCOMPLETE` viewer can fix. */
+export const EligibilityGapSchema = z.enum(['CONSENT', 'GENDER', 'BIRTHDAY']);
+
 /**
  * An Invitee of an Invite-only Poll, as its owner sees it: a user added by ID
  * (`userId`, `username`), or an email address (`email`; never says whether it
@@ -197,8 +216,12 @@ export const PollSchema = z.object({
 	inviteeCount: z.number().int().nullish(),
 	/** Owner only: whether the Poll can still be Deleted. Null for everyone else. */
 	deletable: z.boolean().nullish(),
-	totalVotes: z.number().int().optional(),
-	participantCount: z.number().int().optional(),
+	/**
+	 * Turnout. Null (read as undefined) on a Poll with conditions below MIN_TURNOUT Ballots, for everyone,
+	 * the owner included; such a Poll that Ends below it never shows a result.
+	 */
+	totalVotes: z.number().int().nullish().transform((count) => count ?? undefined),
+	participantCount: z.number().int().nullish().transform((count) => count ?? undefined),
 	commentCount: z.number().int().optional(),
 	/** Distinct signed-in users who shared the Poll; 0 when none. */
 	shareCount: z.number().int().optional(),
@@ -220,6 +243,9 @@ export const PollSchema = z.object({
 	revealAt: DateTime.nullish(),
 	/** Whether the signed-in viewer bookmarked the Poll; null when signed out. */
 	bookmarked: z.boolean().nullish(),
+	eligibility: EligibilitySchema.nullish(),
+	myEligibility: ViewerEligibilitySchema.nullish(),
+	myEligibilityMissing: z.array(EligibilityGapSchema).nullish(),
 	options: z.array(PollOptionSchema),
 	tags: z.array(TagDtoSchema).nullish(),
 });
@@ -269,6 +295,9 @@ export type TagDto = z.infer<typeof TagDtoSchema>;
 export type VoterVisibility = z.infer<typeof VoterVisibilitySchema>;
 export type Audience = z.infer<typeof AudienceSchema>;
 export type Invitee = z.infer<typeof InviteeSchema>;
+export type Eligibility = z.infer<typeof EligibilitySchema>;
+export type ViewerEligibility = z.infer<typeof ViewerEligibilitySchema>;
+export type EligibilityGap = z.infer<typeof EligibilityGapSchema>;
 export type Voter = z.infer<typeof VoterSchema>;
 export type PollResults = z.infer<typeof PollResultsSchema>;
 export type Poll = z.infer<typeof PollSchema>;

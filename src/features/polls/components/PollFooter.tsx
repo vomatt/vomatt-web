@@ -20,6 +20,7 @@ import { pollHref } from '@/lib/routes';
 
 import { useSharePoll } from '../hooks/useSharePoll';
 import { LikeHeart } from './LikeHeart';
+import { useVotedText } from './PollMeta';
 import { PollQrDialog, PollShareMenuItems } from './PollShareMenuItems';
 
 type PollFooterProps = {
@@ -72,10 +73,7 @@ export function PollFooter({
 		size: 'xs',
 		className: 'rounded-full px-2 text-caption-1 font-normal',
 	});
-	const voted =
-		turnout === undefined
-			? undefined
-			: t('poll.voted', { count: turnout.toLocaleString(toLocaleTag(currentLanguage)) });
+	const voted = useVotedText()({ participantCount: turnout });
 
 	return (
 		// One 44px row with no divider above it: the card's own padding sets it off. Too narrow for one row
