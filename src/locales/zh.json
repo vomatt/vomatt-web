@@ -564,7 +564,9 @@
 		},
 		"moreActions": "「{title}」的更多動作",
 		"endNowEllipsis": "立即結束投票…",
-		"deletePollEllipsis": "刪除投票…"
+		"deletePollEllipsis": "刪除投票…",
+		"fewVotes": "不到 {count} 人投票",
+		"tooFewToShow": "投票人數不足，不會公布結果。"
 	},
 	"auth": {
 		"continueWithEmail": "使用電子郵件繼續",
@@ -1130,11 +1132,14 @@
 			"not_allowed": "投票尚未開始或已結束",
 			"ballot": {
 				"community_not_allowed": "社群帳號不投票。",
-				"phone_verification_required": "這個投票需要已驗證的手機號碼。請先到設定新增，再回來投票。"
+				"phone_verification_required": "這個投票需要已驗證的手機號碼。請先到設定新增，再回來投票。",
+				"profile_incomplete": "這個投票會檢查你的個人資料。請開啟個人資料檢查並補上所需資料，再回來投票。",
+				"not_eligible": "這個投票只開放給特定族群，你不在其中。"
 			},
 			"ended": "投票已結束，無法再投票或撤回",
 			"results": {
-				"sealed": "投票結束前無法查看結果"
+				"sealed": "投票結束前無法查看結果",
+				"too_few": "投票人數不足，不會公布結果。"
 			},
 			"voters": {
 				"hidden": "你沒有權限查看此投票的投票者"
@@ -1172,6 +1177,11 @@
 			},
 			"duration": {
 				"exceeded": "投票期間不可超過 {0} 天"
+			},
+			"eligibility": {
+				"invalid": "無法使用這些投票條件。",
+				"invite_only": "僅限受邀的投票不能設定投票條件。",
+				"voters_visible": "設定投票條件的投票會隱藏投票者。"
 			}
 		},
 		"comment": {

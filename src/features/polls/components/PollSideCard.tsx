@@ -5,7 +5,6 @@ import { Fragment, useId } from 'react';
 
 import { useLanguage } from '@/contexts/LanguageContext';
 import { NewMark, UnreadDot } from '@/features/notifications/UnreadDot';
-import { toLocaleTag } from '@/lib/locale';
 import { META_GAP } from '@/lib/rich';
 import { pollHref } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -13,9 +12,9 @@ import { cn } from '@/lib/utils';
 import { FEEDS, type RailFeedKind } from '../feeds';
 import { useViewerClock } from '../hooks/useViewerClock';
 import type { Poll } from '../schema';
-import { derivePollStatus, getTurnout } from '../status';
+import { derivePollStatus } from '../status';
 import { pollTiming } from '../timing';
-import { DecidedText, decidedWinners } from './PollMeta';
+import { DecidedText, decidedWinners, useVotedText } from './PollMeta';
 
 export type SideCardKind = RailFeedKind;
 
@@ -67,9 +66,9 @@ export function PollSideCard({ kind, polls }: PollSideCardProps) {
 
 /** A Poll's title, unread dot and meta line: when it ends or what it decided, then its turnout. */
 function PollSideText({ kind, poll }: { kind: SideCardKind; poll: Poll }) {
-	const { t, currentLanguage } = useLanguage();
+	const { t } = useLanguage();
 	const clock = useViewerClock();
-	const turnout = t('poll.voted', { count: (getTurnout(poll) ?? 0).toLocaleString(toLocaleTag(currentLanguage)) });
+	const turnout = useVotedText()(poll);
 	// The time waits for the browser's clock; the turnout alone until then
 	const when =
 		kind === 'closingSoon' && clock ? pollTiming(poll, derivePollStatus(poll, clock.now), clock).when : null;

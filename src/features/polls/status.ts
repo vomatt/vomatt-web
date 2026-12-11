@@ -102,9 +102,20 @@ export function getWinners<T extends { votes: number }>(rows: T[]): T[] {
 export const holdsBallot = (poll: Pick<Poll, 'myOptionId' | 'myBallotAnonymous'>) =>
 	!!poll.myOptionId || poll.myBallotAnonymous != null;
 
-/** Turnout: how many people hold a Ballot. Visible in every state. */
+/**
+ * The API's `eligibility_min_turnout`: below it a Poll with conditions hides its Turnout. Not in the
+ * contract, so it is copied here; the admin may only raise it.
+ */
+export const MIN_TURNOUT = 10;
+
+/** Turnout: how many people hold a Ballot. Visible in every state, except below MIN_TURNOUT on a Poll with conditions. */
 export function getTurnout(poll: Pick<Poll, 'participantCount' | 'totalVotes'>) {
 	return poll.participantCount ?? poll.totalVotes;
+}
+
+/** A Poll with conditions that Ended below MIN_TURNOUT: its result is never shown. */
+export function endedTooFew(poll: StatusFields & Pick<Poll, 'eligibility' | 'participantCount' | 'totalVotes'>) {
+	return !!poll.eligibility && getTurnout(poll) === undefined && derivePollStatus(poll) === 'ended';
 }
 
 /** How far through its voting window the Poll is, 0–100. */
