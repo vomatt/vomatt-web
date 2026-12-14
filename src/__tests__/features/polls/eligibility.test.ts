@@ -20,6 +20,12 @@ describe('describeEligibility()', () => {
 		expect(describeEligibility({ genders: ['FEMALE', 'OTHER'] }, t, 'en')).toBe('Women or other genders');
 	});
 
+	it('stays lower-case mid-sentence', () => {
+		const midSentence = { midSentence: true };
+		expect(describeEligibility({ genders: ['FEMALE'], ageBands: ['18-29'] }, t, 'en', midSentence)).toBe('women aged 18–29');
+		expect(describeEligibility({ ageBands: ['60+'] }, t, 'en', midSentence)).toBe('people aged 60+');
+	});
+
 	it('reads in Chinese with the age before the group', () => {
 		expect(describeEligibility({ genders: ['FEMALE'], ageBands: ['18-29'] }, translator(zh), 'zh')).toBe('18–29 歲的女性');
 	});

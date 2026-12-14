@@ -26,6 +26,7 @@ import { type Gender, GENDERS } from '@/types/user';
 
 import { describeEligibility, fieldsAsked } from '../eligibility';
 import type { Eligibility, EligibilityGap } from '../schema';
+import { forgetViewerGender } from '../viewerGender';
 
 type Props = {
 	open: boolean;
@@ -73,7 +74,10 @@ export function EligibilitySheet({ open, eligibility, missing, onCancel, onSaved
 				birthday: asks('BIRTHDAY') ? birthday : undefined,
 			})
 		).finally(() => setSaving(false));
-		if (result.ok) onSaved();
+		if (result.ok) {
+			if (asks('GENDER')) forgetViewerGender();
+			onSaved();
+		}
 		else setFailure(apiErrorText(t, result, 'account.saveFailed'));
 	};
 	const clear = (problem: Problem) => setProblems((current) => current.filter((item) => item !== problem));

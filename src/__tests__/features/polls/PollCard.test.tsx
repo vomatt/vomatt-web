@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ActingProvider } from '@/features/communities/ActingProvider';
 import { PollCard } from '@/features/polls/components/PollCard';
 import { Poll } from '@/features/polls/schema';
+import { forgetViewerGender } from '@/features/polls/viewerGender';
 
 import { leavePage, reload } from '../../helpers/reload';
 
@@ -1545,7 +1546,10 @@ describe('PollCard: voting by voting conditions', () => {
 	const womenYoung = { genders: ['FEMALE' as const], ageBands: ['18-29' as const] };
 	const conditioned: Poll = { ...openPoll, voterVisibility: 'nobody', eligibility: womenYoung, myEligibility: 'ELIGIBLE' };
 
+	const refusedIncomplete = { ok: false, errorCode: 'vote.ballot.profile_incomplete', message: '' };
+
 	beforeEach(() => {
+		forgetViewerGender();
 		mockEditProfile.mockResolvedValue({ ok: true });
 		mockGetMyProfile.mockResolvedValue({ gender: 'MALE' });
 	});
@@ -1575,20 +1579,17 @@ describe('PollCard: voting by voting conditions', () => {
 		).toBeInTheDocument();
 	});
 
-	it('asks for only what the profile lacks, saves nothing on Cancel, and saves then casts on Save and vote', async () => {
-		render(
-			<PollCard
-				poll={{ ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['CONSENT', 'GENDER'] }}
-				viewerId="user-voter"
-			/>
-		);
-		vote('Sunday');
+	it('asks for only what the API says is missing, and saves then casts on Save and vote', async () => {
+		const incomplete: Poll = { ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['CONSENT', 'GENDER'] };
+		mockCastBallot.mockResolvedValueOnce(refusedIncomplete);
+		mockGetPoll.mockResolvedValue(incomplete);
+		render(<PollCard poll={incomplete} viewerId="user-voter" />);
+		await act(async () => vote('Sunday'));
 		expect(screen.getByRole('dialog', { name: 'Check that you can vote' })).toBeInTheDocument();
 		expect(
 			screen.getByText('This poll is for women aged 18–29. To check, we use the gender and birthday in your profile.')
 		).toBeInTheDocument();
 		expect(screen.queryByLabelText('Birthday')).not.toBeInTheDocument();
-		expect(mockCastBallot).not.toHaveBeenCalled();
 
 		// Nothing filled in: each missing piece says so, and nothing is saved
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and vote' })));
@@ -1601,20 +1602,29 @@ describe('PollCard: voting by voting conditions', () => {
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and vote' })));
 
 		expect(mockEditProfile).toHaveBeenCalledWith({ eligibilityConsent: true, gender: 'FEMALE', birthday: undefined });
-		expect(mockCastBallot.mock.calls[0].slice(0, 2)).toEqual(['poll-1', 'opt-sun']);
+		expect(mockCastBallot).toHaveBeenCalledTimes(2);
+		expect(mockCastBallot.mock.calls[1].slice(0, 2)).toEqual(['poll-1', 'opt-sun']);
+		expect(screen.queryByRole('dialog', { name: 'Check that you can vote' })).not.toBeInTheDocument();
 	});
 
-	it('closes the sheet on Cancel without saving or casting, and keeps the pick', async () => {
+	it('casts without the sheet when this copy is stale and the profile was completed meanwhile', async () => {
 		render(
-			<PollCard
-				poll={{ ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['BIRTHDAY'] }}
-				viewerId="user-voter"
-			/>
+			<PollCard poll={{ ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['CONSENT'] }} viewerId="user-voter" />
 		);
-		vote('Sunday');
+		await act(async () => vote('Sunday'));
+		expect(mockCastBallot).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole('dialog', { name: 'Check that you can vote' })).not.toBeInTheDocument();
+	});
+
+	it('closes the sheet on Cancel without saving or casting again, and keeps the pick', async () => {
+		const incomplete: Poll = { ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['BIRTHDAY'] };
+		mockCastBallot.mockResolvedValueOnce(refusedIncomplete);
+		mockGetPoll.mockResolvedValue(incomplete);
+		render(<PollCard poll={incomplete} viewerId="user-voter" />);
+		await act(async () => vote('Sunday'));
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })));
 		expect(mockEditProfile).not.toHaveBeenCalled();
-		expect(mockCastBallot).not.toHaveBeenCalled();
+		expect(mockCastBallot).toHaveBeenCalledTimes(1);
 		expect(screen.getByLabelText(/Sunday/)).toBeChecked();
 	});
 

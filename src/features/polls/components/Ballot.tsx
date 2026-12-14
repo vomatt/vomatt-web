@@ -19,7 +19,6 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { CommunityCantVote } from '@/features/communities/CommunityCantVote';
 import { accountName } from '@/features/communities/schema';
 import { useHydrated } from '@/hooks/useHydrated';
-import { getMyProfile } from '@/lib/api/services/users';
 import { cn } from '@/lib/utils';
 
 import { describeEligibility, hasConditions } from '../eligibility';
@@ -28,6 +27,7 @@ import { holdVote, releaseHeldVote, takeHeldVote } from '../heldVote';
 import type { BallotState } from '../hooks/useBallot';
 import type { Poll } from '../schema';
 import { type PollStatus, revealTime, visibilityLevel } from '../status';
+import { viewerGender } from '../viewerGender';
 import { BallotBoxIcon, BallotMark, SelectionHighlight } from './BallotMotion';
 import { EligibilitySheet } from './EligibilitySheet';
 import { Seal } from './Seal';
@@ -105,8 +105,8 @@ export function Ballot({
 	useEffect(() => {
 		if (!asksGender) return;
 		let current = true;
-		getMyProfile()
-			.then((profile) => current && setUndisclosed(profile.gender === 'UNDISCLOSED'))
+		viewerGender()
+			.then((gender) => current && setUndisclosed(gender === 'UNDISCLOSED'))
 			// Without the profile the sentence just leaves out why
 			.catch(() => {});
 		return () => {
@@ -170,7 +170,7 @@ export function Ballot({
 		} else if (outcome === 'failed') {
 			shake();
 		} else if (outcome === 'profileIncomplete') {
-			// A guest's Poll loaded without their eligibility: load it, then ask for what is missing
+			// Reload first: the sheet asks for what the API says is missing now
 			await onRecheck();
 			setSheetOption(optionId);
 		} else if (outcome === 'notEligible') {
@@ -183,9 +183,9 @@ export function Ballot({
 	const requestCast = (optionId: string, resume?: boolean) =>
 		requireAuth(async () => {
 			releaseHeldVote();
-			// A first vote that needs more of the profile asks for it first; a change of vote never does
-			if (!myOptionId && poll.myEligibility === 'PROFILE_INCOMPLETE') setSheetOption(optionId);
-			else await castNow(optionId);
+			// Cast even when this copy says the profile is incomplete: it may predate a save on another card,
+			// and a refusal reloads the Poll before the sheet asks for what is still missing
+			await castNow(optionId);
 		}, releaseHeldVote, resume);
 
 	const castAfterSheet = () => {
