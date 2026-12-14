@@ -623,6 +623,7 @@ describe('PollCreator', () => {
 			voterVisibility: 'owner',
 			audience: 'public',
 			invitees: { users: [], emails: [], groups: [] },
+			eligibility: null,
 		});
 		render(<PollCreator triggerChildren={TRIGGER} draft={draft} />);
 		await openDialog();
@@ -682,6 +683,7 @@ describe('PollCreator', () => {
 			voterVisibility: 'owner',
 			audience: 'public',
 			invitees: { users: [], emails: [], groups: [] },
+			eligibility: null,
 		});
 		render(<PollCreator triggerChildren={TRIGGER} draft={draft} />);
 		await openDialog();
@@ -732,8 +734,92 @@ describe('PollCreator', () => {
 			endTime: new Date('2030-01-01T22:00').toISOString(),
 			voterVisibility: 'nobody',
 			audience: 'public',
+			eligibility: null,
 		});
 		await waitFor(() => expect(screen.queryByText('How voters will see it')).not.toBeInTheDocument());
+	});
+
+	// ── Voting conditions ─────────────────────────────────────────────────────
+
+	it('publishes a poll only women aged 18–29 can vote in, hiding who voted', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(pill('Only me'));
+		fireEvent.click(pill('By gender or age'));
+		fireEvent.click(pill('Women'));
+		fireEvent.click(pill('18–29'));
+		expect(screen.getByText('Nobody sees who voted in a poll with voting conditions.')).toBeInTheDocument();
+		expect(screen.getByText(/the voting conditions decide who votes\.$/)).toBeInTheDocument();
+		expect(screen.queryByText(/Anyone can vote\./)).not.toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Only me' })).not.toBeInTheDocument();
+		await toReview();
+		expect(
+			screen.getByText(
+				'Women aged 18–29 can vote, going by what they put in their profile. The count and the result appear once 10 people have voted.'
+			)
+		).toBeInTheDocument();
+		publish();
+
+		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
+		expect(mockCreatePoll.mock.calls[0][0]).toMatchObject({
+			voterVisibility: 'nobody',
+			eligibility: { genders: ['FEMALE'], ageBands: ['18-29'] },
+		});
+	});
+
+	it('keeps a kind with nothing picked out of the conditions', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(pill('By gender or age'));
+		fireEvent.click(pill('30–39'));
+		fireEvent.click(pill('40–49'));
+		await toReview();
+		expect(screen.getByText(/^People aged 30–39 or 40–49 can vote/)).toBeInTheDocument();
+		publish();
+		await waitFor(() => expect(mockCreatePoll).toHaveBeenCalled());
+		expect(mockCreatePoll.mock.calls[0][0].eligibility).toEqual({ ageBands: ['30-39', '40-49'] });
+	});
+
+	it('asks for a gender or age group before review', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(pill('By gender or age'));
+		review();
+		expect(await screen.findByText('Pick at least one gender or age group.')).toBeInTheDocument();
+		expect(screen.queryByText('How voters will see it')).not.toBeInTheDocument();
+	});
+
+	it('refuses all three genders', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fillPoll();
+		fireEvent.click(pill('By gender or age'));
+		['Men', 'Women', 'Other genders'].forEach((name) => fireEvent.click(pill(name)));
+		review();
+		expect(await screen.findByText('Pick one or two genders, not all three.')).toBeInTheDocument();
+	});
+
+	it('gives the voter list choice back once the conditions are removed', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fireEvent.click(pill('By gender or age'));
+		fireEvent.click(pill('No conditions'));
+		expect(pill('Only me')).toHaveAttribute('aria-pressed', 'true');
+	});
+
+	it('removes the conditions when the poll becomes Invite only, and says so', async () => {
+		render(<PollCreator triggerChildren={TRIGGER} />);
+		await openDialog();
+		fireEvent.click(pill('By gender or age'));
+		fireEvent.click(pill('Women'));
+		fireEvent.click(pill('Invite only'));
+		expect(screen.getByText('Only the people you invite can vote, so the voting conditions were removed.')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Women' })).not.toBeInTheDocument();
+		fireEvent.click(pill('Everyone'));
+		expect(pill('No conditions')).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	// ── Audience and Invitees ─────────────────────────────────────────────────

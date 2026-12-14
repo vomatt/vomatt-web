@@ -27,6 +27,7 @@ import { bookmarkPoll, getPoll, likePoll, unbookmarkPoll, unlikePoll } from '../
 import { AudienceMark } from './AudienceMark';
 import { Ballot } from './Ballot';
 import { VotedPill, VotedPillSpace } from './BallotMotion';
+import { EligibilityMark } from './EligibilityMark';
 import { getOwnerActions, OwnerActions } from './OwnerActions';
 import { PollFooter } from './PollFooter';
 import { ReportCommentDialog } from './ReportCommentDialog';
@@ -202,6 +203,7 @@ export function PollCard({
 								</time>
 							</div>
 							<AudienceMark audience={poll.audience} />
+							<EligibilityMark eligibility={poll.eligibility} />
 						</div>
 						{/* The status chip keeps the right edge; the Voted pill appears to its left */}
 						<div className="flex shrink-0 items-center gap-2">

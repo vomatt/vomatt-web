@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { hasConditions } from '../../eligibility';
 import {
 	EMPTY_INVITEES,
 	type InviteeSelection,
@@ -7,9 +8,12 @@ import {
 	selectionToInput,
 } from '../../invitees';
 import {
+	AGE_BANDS,
 	AudienceSchema,
 	DEFAULT_AUDIENCE,
 	DEFAULT_VOTER_VISIBILITY,
+	type Eligibility,
+	ELIGIBILITY_GENDERS,
 	type Poll,
 	POLL_DESCRIPTION_MAX,
 	POLL_OPTION_MAX,
@@ -57,6 +61,13 @@ export const pollFormSchema = z
 		 * sending a list here would replace them.
 		 */
 		invitees: InviteeSelectionSchema.nullable(),
+		/** Null is "Everyone". An object is "Some people", empty until a gender or age group is picked. */
+		eligibility: z
+			.object({
+				genders: z.array(z.enum(ELIGIBILITY_GENDERS)),
+				ageBands: z.array(z.enum(AGE_BANDS)),
+			})
+			.nullable(),
 	})
 	.superRefine((values, ctx) => {
 		if (values.audience === 'invite-only' && values.invitees && isSelectionEmpty(values.invitees)) {
@@ -65,6 +76,16 @@ export const pollFormSchema = z
 				path: ['invitees'],
 				message: 'pollCreator.errors.inviteesRequired',
 			});
+		}
+		// An Invite-only Poll drops its conditions on send, so there is nothing to check
+		if (values.eligibility && values.audience !== 'invite-only') {
+			const { genders, ageBands } = values.eligibility;
+			if (!genders.length && !ageBands.length) {
+				ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['eligibility'], message: 'pollCreator.errors.conditionsRequired' });
+			} else if (genders.length === ELIGIBILITY_GENDERS.length) {
+				// All three would only make members disclose; the API refuses it
+				ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['eligibility'], message: 'pollCreator.errors.allGenders' });
+			}
 		}
 		// Two options with the same text split one opinion into two counts
 		const seen = new Set<string>();
@@ -109,6 +130,7 @@ export function emptyPollForm(): PollFormValues {
 		voterVisibility: DEFAULT_VOTER_VISIBILITY,
 		audience: DEFAULT_AUDIENCE,
 		invitees: EMPTY_INVITEES,
+		eligibility: null,
 	};
 }
 
@@ -122,6 +144,9 @@ export function pollToForm(poll: Poll): PollFormValues {
 		voterVisibility: poll.voterVisibility ?? (poll.anonymous ? 'nobody' : 'owner'),
 		audience: poll.audience ?? DEFAULT_AUDIENCE,
 		invitees: poll.audience === 'invite-only' ? null : EMPTY_INVITEES,
+		eligibility: hasConditions(poll.eligibility)
+			? { genders: poll.eligibility.genders ?? [], ageBands: poll.eligibility.ageBands ?? [] }
+			: null,
 	};
 }
 
@@ -137,6 +162,7 @@ export function toSingleLine(text: string) {
  */
 export function formToInput(values: PollFormValues, duration?: number): PollInput {
 	const description = values.description.trim();
+	const eligibility = values.audience === 'invite-only' ? null : toEligibility(values.eligibility);
 	const start = values.startTime ? new Date(values.startTime) : new Date();
 	return {
 		title: toSingleLine(values.title),
@@ -147,11 +173,22 @@ export function formToInput(values: PollFormValues, duration?: number): PollInpu
 			? new Date(start.getTime() + duration)
 			: new Date(values.endTime)
 		).toISOString(),
-		voterVisibility: values.voterVisibility,
+		// The API stores Nobody for a Poll with conditions, and refuses any other level
+		voterVisibility: eligibility ? 'nobody' : values.voterVisibility,
 		audience: values.audience,
+		eligibility,
 		invitees:
 			values.audience === 'invite-only' && values.invitees
 				? selectionToInput(values.invitees)
 				: undefined,
 	};
+}
+
+/** The form's conditions as the API takes them: a kind with nothing picked is left out. Null for none. */
+function toEligibility(conditions: PollFormValues['eligibility']): Eligibility | null {
+	const eligibility: Eligibility = {
+		...(conditions?.genders.length && { genders: conditions.genders }),
+		...(conditions?.ageBands.length && { ageBands: conditions.ageBands }),
+	};
+	return hasConditions(eligibility) ? eligibility : null;
 }

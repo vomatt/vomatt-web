@@ -1,8 +1,10 @@
 import { ImageResponse } from 'next/og';
 
 import { DEFAULT_SITE_NAME } from '@/data/constants';
+import { describeEligibility } from '@/features/polls/eligibility';
 import { getPoll } from '@/features/polls/service';
 import { fromShortId, isUuid } from '@/features/polls/shortId';
+import { getServerT } from '@/lib/getServerLocale';
 
 export const alt = 'A poll on vomatt';
 export const size = { width: 1200, height: 630 };
@@ -49,8 +51,12 @@ export default async function Image({ params }: Props) {
 	const options = poll?.options.slice(0, MAX_OPTIONS).map((option) => option.text) ?? [];
 	const more = (poll?.options.length ?? 0) - options.length;
 	const moreLabel = more > 0 ? `+${more}` : '';
+	// Unfurlers send no language cookie, so this is English unless the request carries one
+	const { t, language } = await getServerT();
+	const conditions = describeEligibility(poll?.eligibility, t, language);
+	const conditionsLabel = conditions ? t('eligibility.markLabel', { conditions }) : '';
 
-	const font = await loadFont(['vomatt', title, context, moreLabel, ...options].join(''));
+	const font = await loadFont(['vomatt', title, context, moreLabel, conditionsLabel, ...options].join(''));
 
 	return new ImageResponse(
 		(
@@ -66,7 +72,10 @@ export default async function Image({ params }: Props) {
 					fontFamily: font ? 'Noto Sans TC' : undefined,
 				}}
 			>
-				<div style={{ display: 'flex', fontSize: 28, color: color.muted }}>vomatt</div>
+				<div style={{ display: 'flex', justifyContent: 'space-between', gap: 32, fontSize: 28, color: color.muted }}>
+					<div style={{ display: 'flex' }}>vomatt</div>
+					{conditionsLabel && <div style={{ display: 'block', lineClamp: 1 }}>{conditionsLabel}</div>}
+				</div>
 				<div
 					style={{
 						display: 'block',

@@ -11,13 +11,14 @@ function parseDrafts(raw: string | null): PollDraft[] {
 	try {
 		const drafts: PollDraft[] = JSON.parse(raw ?? '[]');
 		if (!Array.isArray(drafts)) return [];
-		// Drafts saved before Audience existed lack it and the Invitees; skip malformed entries
+		// Drafts saved before Audience or voting conditions existed lack them; skip malformed entries
 		return drafts.filter((draft) => draft?.values).map((draft) => ({
 			...draft,
 			values: {
 				...draft.values,
 				audience: draft.values.audience ?? DEFAULT_AUDIENCE,
 				invitees: draft.values.invitees ?? EMPTY_INVITEES,
+				eligibility: draft.values.eligibility ?? null,
 			},
 		}));
 	} catch {

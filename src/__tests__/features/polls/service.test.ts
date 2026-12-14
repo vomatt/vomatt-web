@@ -525,8 +525,19 @@ describe('createPoll() and updatePoll()', () => {
 			startTime: '2026-10-04T02:00:00.000Z',
 			endTime: '2026-10-07T14:00:00.000Z',
 			voterVisibility: 'NOBODY',
+			eligibility: {},
 		});
 		expect(updateTag).toHaveBeenCalledWith('polls-feed');
+	});
+
+	it('sends voting conditions as given, and {} to clear them on edit', async () => {
+		await createPoll({ ...input, eligibility: { genders: ['FEMALE'], ageBands: ['18-29'] } });
+		expect(JSON.parse(mockApiClient.mock.calls[0][1]!.body as string).eligibility).toEqual({
+			genders: ['FEMALE'],
+			ageBands: ['18-29'],
+		});
+		await updatePoll('poll-1', { ...input, eligibility: null });
+		expect(JSON.parse(mockApiClient.mock.calls[1][1]!.body as string).eligibility).toEqual({});
 	});
 
 	it('sends the Audience in the API\'s spelling, without Invitee lists', async () => {

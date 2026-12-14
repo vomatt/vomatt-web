@@ -371,7 +371,9 @@
 			"optionDuplicate": "每個選項都必須不同。",
 			"endRequired": "請選擇結束時間。",
 			"endBeforeStart": "結束時間必須晚於開始時間。",
-			"inviteesRequired": "請至少邀請一個人或邀請名單。"
+			"inviteesRequired": "請至少邀請一個人或邀請名單。",
+			"conditionsRequired": "請至少選擇一個性別或年齡層。",
+			"allGenders": "請選一或兩個性別，不能三個都選。"
 		},
 		"discardEditTitle": "要捨棄變更嗎？",
 		"discardEditBody": "你對這個投票的修改不會被儲存。",
@@ -408,6 +410,10 @@
 			"unlisted": "不會出現在動態、探索與搜尋中，知道連結的人都能看到並投票。",
 			"invite-only": "只有你邀請的人能看到並投票。"
 		},
+		"audienceHintLimited": {
+			"public": "會出現在動態、探索與搜尋中，任何人都能看到，由投票條件決定誰能投票。",
+			"unlisted": "不會出現在動態、探索與搜尋中，知道連結的人都能看到，由投票條件決定誰能投票。"
+		},
 		"audienceNote": "投票開始後就不能再更改。",
 		"inviteesLabel": "邀請對象",
 		"inviteesHint": "被加入的人會收到邀請。尚未註冊的信箱，用該信箱註冊後即可參與。",
@@ -416,6 +422,19 @@
 			"public": "任何人都能找到並投票。",
 			"unlisted": "知道連結的人都能看到並投票。",
 			"invite-only": "只有你邀請的人能看到並投票。所有受邀者都投票後，投票會提前結束。"
+		},
+		"whoCanVote": {
+			"label": "投票條件",
+			"everyone": "不設條件",
+			"some": "依性別或年齡",
+			"hintEveryone": "能打開這個投票的人都可以投票。",
+			"hintSome": "依據每個人在個人資料填寫的內容，沒有人會查證。",
+			"inviteOnly": "只有你邀請的人可以投票。",
+			"cleared": "只有你邀請的人可以投票，所以已移除投票條件。",
+			"genderLabel": "性別",
+			"ageLabel": "年齡層",
+			"visibilityLocked": "設定投票條件的投票，沒有人看得到誰投了票。",
+			"rule": "{conditions}可以投票，依據的是他們在個人資料填寫的內容。達到 {count} 人投票後，才會顯示人數和結果。"
 		}
 	},
 	"homePage": {
@@ -1537,5 +1556,28 @@
 	"plan": {
 		"upgrade": "升級 Pro",
 		"comingSoon": "Pro 方案即將推出。"
+	},
+	"eligibility": {
+		"gender": {
+			"MALE": "男性",
+			"FEMALE": "女性",
+			"OTHER": "其他性別"
+		},
+		"genderInPhrase": {
+			"MALE": "男性",
+			"FEMALE": "女性",
+			"OTHER": "其他性別"
+		},
+		"age": {
+			"18-29": "18–29 歲",
+			"30-39": "30–39 歲",
+			"40-49": "40–49 歲",
+			"50-59": "50–59 歲",
+			"60+": "60 歲以上"
+		},
+		"both": "{ages}的{genders}",
+		"agesOnly": "{ages}的人",
+		"markLabel": "可投票的人：{conditions}",
+		"selfDeclared": "{conditions}可以投票，依據的是每個人在個人資料填寫的內容，沒有人會查證。"
 	}
 }

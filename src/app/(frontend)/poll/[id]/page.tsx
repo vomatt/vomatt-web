@@ -15,6 +15,7 @@ import { InvitationPrompt } from '@/features/polls/components/InvitationPrompt';
 import { MoreFromAuthor } from '@/features/polls/components/MoreFromAuthor';
 import { PollAbout } from '@/features/polls/components/PollAbout';
 import { PollCardSkeleton } from '@/features/polls/components/PollCardSkeleton';
+import { describeEligibility } from '@/features/polls/eligibility';
 import type { Poll } from '@/features/polls/schema';
 import { getInviteOnlyCreator, getPoll, getUserPolls } from '@/features/polls/service';
 import { shareDescription } from '@/features/polls/sharePreview';
@@ -22,6 +23,7 @@ import { fromShortId, isUuid } from '@/features/polls/shortId';
 import { derivePollStatus, holdsBallot, isCancelled, isInvitee, isPublic } from '@/features/polls/status';
 import { AuthError } from '@/lib/api/client';
 import { signout } from '@/lib/api/services/auth';
+import { getServerT } from '@/lib/getServerLocale';
 import { pageOpenGraph } from '@/lib/pageOpenGraph';
 import { loginHref, pollHref } from '@/lib/routes';
 import { pollJsonLd } from '@/lib/structuredData';
@@ -63,7 +65,12 @@ export async function generateMetadata({ params }: Props, parent: ResolvingMetad
 	const { poll } = await lookupPoll(id);
 	if (!poll) return { robots: { index: false } };
 
-	const description = shareDescription(poll);
+	const { t, language } = await getServerT();
+	const conditions = describeEligibility(poll.eligibility, t, language);
+	// Said first, so a shared restricted poll is never read as open to everyone
+	const description = [conditions && t('eligibility.markLabel', { conditions }), shareDescription(poll)]
+		.filter(Boolean)
+		.join('\n');
 	return {
 		title: poll.title,
 		description,

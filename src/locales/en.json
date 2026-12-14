@@ -379,7 +379,9 @@
 			"optionDuplicate": "Each option must be different.",
 			"endRequired": "Choose when the poll ends.",
 			"endBeforeStart": "The end must be after the poll opens.",
-			"inviteesRequired": "Invite at least one person or invite list."
+			"inviteesRequired": "Invite at least one person or invite list.",
+			"conditionsRequired": "Pick at least one gender or age group.",
+			"allGenders": "Pick one or two genders, not all three."
 		},
 		"discardEditTitle": "Discard your changes?",
 		"discardEditBody": "Your edits to this poll won’t be saved.",
@@ -416,6 +418,10 @@
 			"unlisted": "Not in the feed, Explore or search. Anyone with the link can see it and vote.",
 			"invite-only": "Only the people you invite can see it and vote."
 		},
+		"audienceHintLimited": {
+			"public": "Listed in the feed, Explore and search. Anyone can see it; the voting conditions decide who votes.",
+			"unlisted": "Not in the feed, Explore or search. Anyone with the link can see it; the voting conditions decide who votes."
+		},
 		"audienceNote": "You can’t change this once the poll opens.",
 		"inviteesLabel": "Invite people",
 		"inviteesHint": "People you add get an invitation. Emails without an account get access once they sign up with that address.",
@@ -424,6 +430,19 @@
 			"public": "Anyone can find it and vote.",
 			"unlisted": "Anyone with the link can see it and vote.",
 			"invite-only": "Only the people you invited can see it and vote. The poll ends early once all of them have voted."
+		},
+		"whoCanVote": {
+			"label": "Voting conditions",
+			"everyone": "No conditions",
+			"some": "By gender or age",
+			"hintEveryone": "Anyone who can open the poll can vote.",
+			"hintSome": "Going by what people put in their profile. Nobody checks it.",
+			"inviteOnly": "Only the people you invite can vote.",
+			"cleared": "Only the people you invite can vote, so the voting conditions were removed.",
+			"genderLabel": "Gender",
+			"ageLabel": "Age group",
+			"visibilityLocked": "Nobody sees who voted in a poll with voting conditions.",
+			"rule": "{conditions} can vote, going by what they put in their profile. The count and the result appear once {count} people have voted."
 		}
 	},
 	"homePage": {
@@ -1551,5 +1570,28 @@
 	"plan": {
 		"upgrade": "Upgrade to Pro",
 		"comingSoon": "Pro is coming soon."
+	},
+	"eligibility": {
+		"gender": {
+			"MALE": "Men",
+			"FEMALE": "Women",
+			"OTHER": "Other genders"
+		},
+		"genderInPhrase": {
+			"MALE": "men",
+			"FEMALE": "women",
+			"OTHER": "other genders"
+		},
+		"age": {
+			"18-29": "18–29",
+			"30-39": "30–39",
+			"40-49": "40–49",
+			"50-59": "50–59",
+			"60+": "60+"
+		},
+		"both": "{genders} aged {ages}",
+		"agesOnly": "People aged {ages}",
+		"markLabel": "Who can vote: {conditions}",
+		"selfDeclared": "{conditions} can vote, going by what they put in their profile. Nobody checks it."
 	}
 }
