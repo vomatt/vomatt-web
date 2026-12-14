@@ -127,7 +127,18 @@ export default function AccountSettings({
 						/>
 					</label>
 					<label htmlFor="eligibility-consent" className={cn(rowClassName, 'cursor-pointer')}>
-						<RowText id="eligibility-consent" title={t('account.eligibilityConsent')} body={t('account.eligibilityConsentBody')} />
+						<RowText
+							id="eligibility-consent"
+							title={t('account.eligibilityConsent')}
+							body={
+								<>
+									{t('account.eligibilityConsentBody')}{' '}
+									<a href={aboutHref('privacy-policy', currentLanguage)} className="underline underline-offset-2">
+										{t('common.privacyPolicy')}
+									</a>
+								</>
+							}
+						/>
 						<Switch
 							id="eligibility-consent"
 							aria-labelledby="eligibility-consent-label"
