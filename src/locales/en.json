@@ -575,7 +575,9 @@
 		},
 		"moreActions": "More actions for {title}",
 		"endNowEllipsis": "End poll now…",
-		"deletePollEllipsis": "Delete poll…"
+		"deletePollEllipsis": "Delete poll…",
+		"fewVotes": "Fewer than {count} votes",
+		"tooFewToShow": "Not enough people voted to show a result."
 	},
 	"auth": {
 		"continueWithEmail": "Continue with email",
@@ -1142,11 +1144,14 @@
 			"not_allowed": "Voting period has ended or not started",
 			"ballot": {
 				"community_not_allowed": "Community accounts don’t vote.",
-				"phone_verification_required": "This poll asks for a verified phone number. Add yours in Settings, then vote."
+				"phone_verification_required": "This poll asks for a verified phone number. Add yours in Settings, then vote.",
+				"profile_incomplete": "This poll checks your profile. Turn on profile checks and fill in what it asks for, then vote.",
+				"not_eligible": "This poll is for a group you’re not in."
 			},
 			"ended": "This poll has ended; ballots can no longer be cast or retracted",
 			"results": {
-				"sealed": "Results are sealed until the poll ends"
+				"sealed": "Results are sealed until the poll ends",
+				"too_few": "Not enough people voted to show a result."
 			},
 			"voters": {
 				"hidden": "You are not allowed to see who voted in this poll"
@@ -1184,6 +1189,11 @@
 			},
 			"duration": {
 				"exceeded": "Vote duration cannot exceed {0} days"
+			},
+			"eligibility": {
+				"invalid": "These voting conditions can’t be used.",
+				"invite_only": "Invite-only polls can’t have voting conditions.",
+				"voters_visible": "A poll with voting conditions hides who voted."
 			}
 		},
 		"comment": {

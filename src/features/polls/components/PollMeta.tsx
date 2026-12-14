@@ -7,14 +7,16 @@ import { rich, richList } from '@/lib/rich';
 import { META_GAP } from '@/lib/rich';
 
 import type { Poll } from '../schema';
-import { getTurnout, isCancelled } from '../status';
+import { getTurnout, isCancelled, MIN_TURNOUT } from '../status';
 import { WINNER_TEXT, WinnerName } from './ElectedMark';
 
+/** "1,284 voted", or "Fewer than 10 votes" while a Poll with conditions hides its Turnout. */
 export function useVotedText() {
 	const { t, currentLanguage } = useLanguage();
-	return (poll: Poll) => {
-		const turnout = (getTurnout(poll) ?? 0).toLocaleString(toLocaleTag(currentLanguage));
-		return t('poll.voted', { count: turnout });
+	return (poll: Pick<Poll, 'participantCount' | 'totalVotes'>) => {
+		const turnout = getTurnout(poll);
+		if (turnout === undefined) return t('poll.fewVotes', { count: MIN_TURNOUT.toLocaleString(toLocaleTag(currentLanguage)) });
+		return t('poll.voted', { count: turnout.toLocaleString(toLocaleTag(currentLanguage)) });
 	};
 }
 

@@ -13,7 +13,7 @@ import { acceptCommunityInvitation, declineCommunityInvitation } from '@/feature
 import { FollowButton, useFollow } from '@/features/follows/FollowButton';
 import { FollowListDialog } from '@/features/follows/FollowListDialog';
 import { type DecidedOutcome, OutcomeChip } from '@/features/polls/components/OutcomeChip';
-import { DecidedText } from '@/features/polls/components/PollMeta';
+import { DecidedText, useVotedText } from '@/features/polls/components/PollMeta';
 import { SealMark } from '@/features/polls/components/Seal';
 import { formatAge, formatDuration } from '@/features/polls/format';
 import { useViewerClock } from '@/features/polls/hooks/useViewerClock';
@@ -230,7 +230,8 @@ function pickOutcome({ myOptionId, winningOptionIds, tie }: PollSummary): Decide
 }
 
 function ResultRow({ entry, onOpen }: RowProps<Extract<Entry, { kind: 'RESULT' }>>) {
-	const { t, currentLanguage } = useLanguage();
+	const { t } = useLanguage();
+	const voted = useVotedText();
 	const { poll } = entry;
 	const unread = !entry.read;
 	const outcome = pickOutcome(poll);
@@ -254,7 +255,7 @@ function ResultRow({ entry, onOpen }: RowProps<Extract<Entry, { kind: 'RESULT' }
 					<DecidedText key="outcome" winners={poll.winningOptionLabels} tie={!!poll.tie} />
 				),
 				<span key="turnout" className="tabular-nums">
-					{t('poll.voted', { count: (poll.turnout ?? 0).toLocaleString(toLocaleTag(currentLanguage)) })}
+					{voted({ participantCount: poll.turnout ?? undefined })}
 				</span>,
 				useAge(entry.createdAt),
 			]}
@@ -452,6 +453,7 @@ function CommentRow({ entry, onOpen }: RowProps<Extract<Entry, { kind: 'COMMENT'
 /** Only while the viewer holds no Ballot, so the turnout is all there is to say: the counts stay sealed. */
 function ClosingSoonRow({ entry, onOpen }: RowProps<Extract<Entry, { kind: 'CLOSING_SOON' }>>) {
 	const { t, currentLanguage } = useLanguage();
+	const voted = useVotedText();
 	const clock = useViewerClock();
 	const { poll } = entry;
 	const href = pollHref(poll.id);
@@ -484,7 +486,10 @@ function ClosingSoonRow({ entry, onOpen }: RowProps<Extract<Entry, { kind: 'CLOS
 			meta={[
 				t('notifications.notVoted'),
 				<span key="turnout" className="tabular-nums">
-					{t('notifications.votedSoFar', { count: (poll.turnout ?? 0).toLocaleString(toLocaleTag(currentLanguage)) })}
+					{/* Null only while a Poll with conditions hides its Turnout */}
+					{poll.turnout == null
+						? voted({})
+						: t('notifications.votedSoFar', { count: poll.turnout.toLocaleString(toLocaleTag(currentLanguage)) })}
 				</span>,
 				useAge(entry.createdAt),
 			]}

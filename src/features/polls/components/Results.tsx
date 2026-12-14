@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { type ActionResult, isSealed } from '../errors';
 import type { Poll, PollResults } from '../schema';
 import { getResults } from '../service';
-import { getWinners } from '../status';
+import { endedTooFew, getWinners } from '../status';
 import { YourVotePill } from './BallotMotion';
 import { ElectedMark } from './ElectedMark';
 
@@ -96,7 +96,9 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 	const { t, currentLanguage } = useLanguage();
 	const [fetched, setFetched] = useState<ActionResult<PollResults> | null>(null);
 	const inlineRows = rowsFromPoll(poll);
-	const needsFetch = inlineRows === null;
+	// Its counts stay hidden for good, and `/results` would answer 403 `vote.results.too_few`
+	const tooFew = endedTooFew(poll);
+	const needsFetch = inlineRows === null && !tooFew;
 
 	useEffect(() => {
 		if (!needsFetch) return;
@@ -117,6 +119,8 @@ export function Results({ poll, myOptionId, turnout, onSealed, onSelectOption, r
 		inlineRows ??
 		results?.options.map(({ id, text, voteCount }) => ({ id, text, votes: voteCount }));
 	const failed = fetched?.ok === false;
+
+	if (tooFew) return <p className="text-caption-1 text-muted-foreground">{t('poll.tooFewToShow')}</p>;
 
 	if (!rows) {
 		return failed ? (

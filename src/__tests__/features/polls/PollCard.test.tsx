@@ -1503,3 +1503,20 @@ describe('PollCard signed-out visitor', () => {
 	});
 
 });
+
+describe('PollCard: a poll with voting conditions below the minimum Turnout', () => {
+	const conditions = { genders: ['FEMALE' as const] };
+	const hidden = (poll: Poll): Poll => ({ ...poll, eligibility: conditions, participantCount: undefined, totalVotes: undefined });
+
+	it('says fewer than 10 votes instead of a count while it is Open', () => {
+		render(<PollCard poll={hidden(openPoll)} viewerId="user-voter" />);
+		expect(screen.getByText('Fewer than 10 votes')).toBeInTheDocument();
+	});
+
+	it('says no result will be shown once it Ended, without asking for one', () => {
+		const ended = hidden({ ...endedPoll, options: endedPoll.options.map(({ id, text }) => ({ id, text })) });
+		render(<PollCard poll={ended} viewerId="user-voter" />);
+		expect(screen.getByText('Not enough people voted to show a result.')).toBeInTheDocument();
+		expect(mockGetResults).not.toHaveBeenCalled();
+	});
+});
