@@ -61,6 +61,8 @@ export interface MyProfile {
 	visibilitySettings: Record<string, boolean>;
 	/** Whether a first Ballot is Anonymous unless the voter says otherwise. */
 	anonymousBallotByDefault: boolean;
+	/** Whether gender and birthday decide eligibility for Polls with voting conditions; false until set. */
+	eligibilityConsent?: boolean;
 	avatarUrl: string | null; // `bot:<kind>`; older accounts may hold an image URL
 	/** A community account: the one a member is acting as. */
 	community?: boolean;

@@ -47,6 +47,8 @@ export async function getMyProfile(asPerson?: boolean): Promise<MyProfile> {
   return apiClient<MyProfile>('/users/me', asPerson === true ? { actAs: false } : undefined);
 }
 
+const PRIVATE_FIELDS = ['anonymousBallotByDefault', 'eligibilityConsent'];
+
 /** Omitted fields stay as they are. */
 export async function updateProfile(data: {
   username?: string;
@@ -59,6 +61,7 @@ export async function updateProfile(data: {
   /** Cannot be cleared; `UNDISCLOSED` instead */
   gender?: Gender;
   anonymousBallotByDefault?: boolean;
+  eligibilityConsent?: boolean;
 }) {
   const profile = await apiClient<UserProfile>('/users/me', {
     method: 'PATCH',
@@ -69,8 +72,8 @@ export async function updateProfile(data: {
     // Expire without re-rendering: this page's URL is the old username, which now 404s.
     // The caller navigates to the new URL instead.
     revalidateTag(PROFILES_TAG, { expire: 0 });
-  } else if (Object.keys(data).some((field) => field !== 'anonymousBallotByDefault')) {
-    // The Ballot default is private: no cached public profile shows it
+  } else if (Object.keys(data).some((field) => !PRIVATE_FIELDS.includes(field))) {
+    // The Ballot default and the consent are private: no cached public profile shows them
     updateTag(PROFILES_TAG);
   }
   return profile;

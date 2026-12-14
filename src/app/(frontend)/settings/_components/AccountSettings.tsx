@@ -90,9 +90,6 @@ export default function AccountSettings({
 	integrations?: Integrations | null;
 }) {
 	const { t, currentLanguage } = useLanguage();
-	const [anonymousDefault, setAnonymousDefault] = useState(profile.anonymousBallotByDefault);
-	// The last value the server confirmed; quick toggles can answer out of order
-	const savedAnonymousDefault = useRef(profile.anonymousBallotByDefault);
 	const [reportOpen, setReportOpen] = useState(false);
 	const deviceCount = useDeviceCount();
 	// Read out by screen readers after each save; the switch itself shows the change
@@ -100,17 +97,16 @@ export default function AccountSettings({
 	const visibility = profile.visibilitySettings ?? {};
 	const shownCount = VISIBILITY_SETTINGS.filter((setting) => isSettingPublic(visibility, setting)).length;
 
-	const toggleAnonymousDefault = async (value: boolean) => {
-		setAnonymousDefault(value);
-		const result = await settle(editProfile({ anonymousBallotByDefault: value }));
-		if (result.ok) {
-			savedAnonymousDefault.current = value;
-			setAnnouncement(t(value ? 'account.anonymousDefaultOn' : 'account.anonymousDefaultOff'));
-		} else {
-			setAnonymousDefault(savedAnonymousDefault.current);
-			toast.error(apiErrorText(t, result, 'account.saveFailed'), { duration: Infinity });
-		}
-	};
+	const [anonymousDefault, toggleAnonymousDefault] = useProfileSwitch(
+		'anonymousBallotByDefault',
+		profile.anonymousBallotByDefault,
+		(value) => setAnnouncement(t(value ? 'account.anonymousDefaultOn' : 'account.anonymousDefaultOff'))
+	);
+	const [eligibilityConsent, toggleEligibilityConsent] = useProfileSwitch(
+		'eligibilityConsent',
+		profile.eligibilityConsent ?? false,
+		(value) => setAnnouncement(t(value ? 'account.eligibilityConsentOn' : 'account.eligibilityConsentOff'))
+	);
 
 	return (
 		<div className="space-y-8">
@@ -128,6 +124,16 @@ export default function AccountSettings({
 							aria-describedby="anonymous-default-body"
 							checked={anonymousDefault}
 							onCheckedChange={toggleAnonymousDefault}
+						/>
+					</label>
+					<label htmlFor="eligibility-consent" className={cn(rowClassName, 'cursor-pointer')}>
+						<RowText id="eligibility-consent" title={t('account.eligibilityConsent')} body={t('account.eligibilityConsentBody')} />
+						<Switch
+							id="eligibility-consent"
+							aria-labelledby="eligibility-consent-label"
+							aria-describedby="eligibility-consent-body"
+							checked={eligibilityConsent}
+							onCheckedChange={toggleEligibilityConsent}
 						/>
 					</label>
 					<Link href="/settings/invite-lists" className={rowLinkClassName}>
@@ -626,4 +632,31 @@ export function SettingsNav() {
 			</ul>
 		</nav>
 	);
+}
+
+/**
+ * A private profile switch saved at once: it flips right away and goes back if the save fails.
+ * `onSaved` runs once the server confirms the new value.
+ */
+function useProfileSwitch(
+	field: 'anonymousBallotByDefault' | 'eligibilityConsent',
+	initial: boolean,
+	onSaved: (value: boolean) => void
+) {
+	const { t } = useLanguage();
+	const [value, setValue] = useState(initial);
+	// The last value the server confirmed; quick toggles can answer out of order
+	const saved = useRef(initial);
+	const toggle = async (next: boolean) => {
+		setValue(next);
+		const result = await settle(editProfile({ [field]: next }));
+		if (result.ok) {
+			saved.current = next;
+			onSaved(next);
+		} else {
+			setValue(saved.current);
+			toast.error(apiErrorText(t, result, 'account.saveFailed'), { duration: Infinity });
+		}
+	};
+	return [value, toggle] as const;
 }

@@ -33,6 +33,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { isValidUsername, RESERVED_USERNAMES, USERNAME_MAX_LENGTH } from '@/features/account/username';
 import { isFieldPublic, visibilityChanges } from '@/features/account/visibility';
 import { pillClassName, VisibilityPill } from '@/features/account/VisibilityPill';
+import { BIRTHDAY_MIN, latestBirthday } from '@/features/profiles/birthday';
 import { genderLabel } from '@/features/profiles/name';
 import { useFocusAfterRender } from '@/hooks/useFocusAfterRender';
 import { apiErrorText } from '@/lib/api/error-text';
@@ -45,12 +46,6 @@ import { type Gender, GENDERS, type MyProfile } from '@/types/user';
 const USERNAME_ERROR_CODES = ['user.username.taken'];
 
 const BIO_MAX_LENGTH = 500;
-const BIRTHDAY_MIN = '1900-01-01';
-
-/** Yesterday in Asia/Taipei as yyyy-MM-dd, the API's latest accepted birthday. */
-const latestBirthday = () =>
-	new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
-
 const labelClassName = 'text-caption-1 font-medium text-foreground';
 const sublabelClassName = 'text-caption-2 text-muted-foreground';
 

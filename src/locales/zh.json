@@ -585,7 +585,24 @@
 		"endNowEllipsis": "立即結束投票…",
 		"deletePollEllipsis": "刪除投票…",
 		"fewVotes": "不到 {count} 人投票",
-		"tooFewToShow": "投票人數不足，不會公布結果。"
+		"tooFewToShow": "投票人數不足，不會公布結果。",
+		"eligibility": {
+			"inGroup": "投票代表你屬於這個族群。",
+			"forGroup": "這個投票開放給{conditions}。",
+			"stillRead": "你仍然可以收藏它，並在結束後看到結果。",
+			"undisclosed": "你選擇不公開性別。",
+			"sheetTitle": "確認你可以投票",
+			"sheetUses": "我們會用你個人資料中的{fields}來確認。",
+			"fieldsGender": "性別",
+			"fieldsBirthday": "生日",
+			"fieldsBoth": "性別和生日",
+			"consent": "用個人資料檢查投票條件",
+			"consentHint": "沒有人看得到你的性別或生日。你可以在設定中關閉。",
+			"consentRequired": "請開啟才能參與這個投票。",
+			"genderRequired": "請選擇你的性別。",
+			"birthdayRequired": "請輸入你的生日。",
+			"confirm": "儲存並投票"
+		}
 	},
 	"auth": {
 		"continueWithEmail": "使用電子郵件繼續",
@@ -694,7 +711,11 @@
 		"deleteConfirmMismatch": "請輸入 {username} 以刪除帳號。",
 		"deleteLastAdmin": "你是唯一的管理員，請先將其他人設為管理員再刪除帳號。",
 		"tabGroups": "邀請名單",
-		"deleteCtaEllipsis": "刪除帳號…"
+		"deleteCtaEllipsis": "刪除帳號…",
+		"eligibilityConsent": "用個人資料檢查投票條件",
+		"eligibilityConsentBody": "有些投票只開放給特定性別或年齡層。開啟後，投票時會用你的性別和生日檢查是否符合。沒有人看得到這些資料，關閉後已投出的票也不受影響。",
+		"eligibilityConsentOn": "你的個人資料會用來檢查投票條件。",
+		"eligibilityConsentOff": "你的個人資料不再用來檢查投票條件。"
 	},
 	"announcement": {
 		"label": "公告",

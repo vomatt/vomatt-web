@@ -219,6 +219,34 @@ describe('AccountSettings', () => {
 		);
 	});
 
+	it('lets the owner turn on the use of their profile for voting conditions, off by default', async () => {
+		const { editProfile } = jest.requireMock('@/lib/api/services/users');
+		editProfile.mockResolvedValue({ ok: true });
+		render(<AccountSettings profile={myProfile} inviteListCount={3} notificationPreferences={preferences} communities={[]} />);
+
+		const toggle = screen.getByRole('switch', { name: 'Use my profile for voting conditions' });
+		expect(toggle).not.toBeChecked();
+		fireEvent.click(toggle);
+		expect(editProfile).toHaveBeenCalledWith({ eligibilityConsent: true });
+		await waitFor(() =>
+			expect(screen.getByRole('status')).toHaveTextContent('Your profile is used for voting conditions.')
+		);
+	});
+
+	it('puts the consent switch back when saving it fails', async () => {
+		const { editProfile } = jest.requireMock('@/lib/api/services/users');
+		editProfile.mockResolvedValue({ ok: false, message: 'nope' });
+		render(
+			<AccountSettings profile={{ ...myProfile, eligibilityConsent: true }} inviteListCount={3} notificationPreferences={preferences} communities={[]} />
+		);
+
+		const toggle = screen.getByRole('switch', { name: 'Use my profile for voting conditions' });
+		expect(toggle).toBeChecked();
+		fireEvent.click(toggle);
+		await waitFor(() => expect(toggle).toBeChecked());
+		expect(editProfile).toHaveBeenCalledWith({ eligibilityConsent: false });
+	});
+
 	it('shows the delete button as busy while the account is deleted', async () => {
 		const { deleteMyAccount } = jest.requireMock('@/lib/api/services/users');
 		deleteMyAccount.mockReturnValue(new Promise(() => {}));

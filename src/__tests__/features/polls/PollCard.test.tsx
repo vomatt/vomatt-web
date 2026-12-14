@@ -43,7 +43,14 @@ const mockLikePoll = jest.fn();
 const mockUnlikePoll = jest.fn();
 const mockSharePoll = jest.fn();
 
+const mockEditProfile = jest.fn();
+const mockGetMyProfile = jest.fn();
+
 jest.mock('@/features/blocks/service', () => ({ blockUser: jest.fn() }));
+jest.mock('@/lib/api/services/users', () => ({
+	editProfile: (...args: any[]) => mockEditProfile(...args),
+	getMyProfile: (...args: any[]) => mockGetMyProfile(...args),
+}));
 jest.mock('@/features/polls/service', () => ({
 	closePoll: (...args: any[]) => mockClosePoll(...args),
 	deletePoll: (...args: any[]) => mockDeletePoll(...args),
@@ -1531,5 +1538,107 @@ describe('PollCard: voting conditions label', () => {
 	it('shows none on a poll anyone can vote in', () => {
 		render(<PollCard poll={openPoll} viewerId="user-voter" />);
 		expect(screen.queryByText(/^Who can vote:/)).not.toBeInTheDocument();
+	});
+});
+
+describe('PollCard: voting by voting conditions', () => {
+	const womenYoung = { genders: ['FEMALE' as const], ageBands: ['18-29' as const] };
+	const conditioned: Poll = { ...openPoll, voterVisibility: 'nobody', eligibility: womenYoung, myEligibility: 'ELIGIBLE' };
+
+	beforeEach(() => {
+		mockEditProfile.mockResolvedValue({ ok: true });
+		mockGetMyProfile.mockResolvedValue({ gender: 'MALE' });
+	});
+
+	it('tells an eligible voter that voting shows they are in the group', () => {
+		render(<PollCard poll={conditioned} viewerId="user-voter" />);
+		expect(screen.getByText('Voting shows you’re in this group.')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Pick an option' })).toBeInTheDocument();
+	});
+
+	it('says who the poll is for, with options shown but not selectable, when not eligible', () => {
+		render(<PollCard poll={{ ...conditioned, myEligibility: 'NOT_ELIGIBLE' }} viewerId="user-voter" />);
+		expect(
+			screen.getByText('This poll is for women aged 18–29. You can still bookmark it and see the result.')
+		).toBeInTheDocument();
+		expect(screen.getByRole('group', { name: 'Options' })).toBeDisabled();
+		expect(screen.queryByRole('button', { name: /Vote|Pick an option/ })).not.toBeInTheDocument();
+	});
+
+	it('names an undisclosed gender as the reason, without a prompt to change it', async () => {
+		mockGetMyProfile.mockResolvedValue({ gender: 'UNDISCLOSED' });
+		render(<PollCard poll={{ ...conditioned, myEligibility: 'NOT_ELIGIBLE' }} viewerId="user-voter" />);
+		expect(
+			await screen.findByText(
+				'This poll is for women aged 18–29. You chose not to share your gender. You can still bookmark it and see the result.'
+			)
+		).toBeInTheDocument();
+	});
+
+	it('asks for only what the profile lacks, saves nothing on Cancel, and saves then casts on Save and vote', async () => {
+		render(
+			<PollCard
+				poll={{ ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['CONSENT', 'GENDER'] }}
+				viewerId="user-voter"
+			/>
+		);
+		vote('Sunday');
+		expect(screen.getByRole('dialog', { name: 'Check that you can vote' })).toBeInTheDocument();
+		expect(
+			screen.getByText('This poll is for women aged 18–29. To check, we use the gender and birthday in your profile.')
+		).toBeInTheDocument();
+		expect(screen.queryByLabelText('Birthday')).not.toBeInTheDocument();
+		expect(mockCastBallot).not.toHaveBeenCalled();
+
+		// Nothing filled in: each missing piece says so, and nothing is saved
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and vote' })));
+		expect(screen.getByText('Turn this on to vote in this poll.')).toBeInTheDocument();
+		expect(screen.getByText('Pick your gender.')).toBeInTheDocument();
+		expect(mockEditProfile).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole('button', { name: 'Female' }));
+		fireEvent.click(screen.getByRole('switch', { name: 'Use my profile to check voting conditions' }));
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and vote' })));
+
+		expect(mockEditProfile).toHaveBeenCalledWith({ eligibilityConsent: true, gender: 'FEMALE', birthday: undefined });
+		expect(mockCastBallot.mock.calls[0].slice(0, 2)).toEqual(['poll-1', 'opt-sun']);
+	});
+
+	it('closes the sheet on Cancel without saving or casting, and keeps the pick', async () => {
+		render(
+			<PollCard
+				poll={{ ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['BIRTHDAY'] }}
+				viewerId="user-voter"
+			/>
+		);
+		vote('Sunday');
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })));
+		expect(mockEditProfile).not.toHaveBeenCalled();
+		expect(mockCastBallot).not.toHaveBeenCalled();
+		expect(screen.getByLabelText(/Sunday/)).toBeChecked();
+	});
+
+	it('after sign-in, a cast refused for a missing profile reloads the poll and opens the sheet with the pick', async () => {
+		mockCastBallot.mockResolvedValueOnce({ ok: false, errorCode: 'vote.ballot.profile_incomplete', message: '' });
+		mockGetPoll.mockResolvedValue({ ...conditioned, myEligibility: 'PROFILE_INCOMPLETE', myEligibilityMissing: ['BIRTHDAY'] });
+		render(<PollCard poll={{ ...conditioned, myEligibility: null }} />);
+		vote('Sunday');
+		await act(async () => fireEvent.click(screen.getByText('Mock Auth Success')));
+
+		expect(mockGetPoll).toHaveBeenCalledWith('poll-1');
+		expect(screen.getByRole('dialog', { name: 'Check that you can vote' })).toBeInTheDocument();
+		expect(screen.getByLabelText('Birthday')).toBeInTheDocument();
+		expect(screen.getByLabelText(/Sunday/)).toBeChecked();
+	});
+
+	it('after sign-in, a cast refused as not eligible shows the sentence instead of a failure', async () => {
+		mockCastBallot.mockResolvedValueOnce({ ok: false, errorCode: 'vote.ballot.not_eligible', message: '' });
+		mockGetPoll.mockResolvedValue({ ...conditioned, myEligibility: 'NOT_ELIGIBLE' });
+		render(<PollCard poll={{ ...conditioned, myEligibility: null }} />);
+		vote('Sunday');
+		await act(async () => fireEvent.click(screen.getByText('Mock Auth Success')));
+
+		expect(screen.getByText(/^This poll is for women aged 18–29\./)).toBeInTheDocument();
+		expect(toast.error).not.toHaveBeenCalled();
 	});
 });

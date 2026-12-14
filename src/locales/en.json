@@ -596,7 +596,24 @@
 		"endNowEllipsis": "End poll now…",
 		"deletePollEllipsis": "Delete poll…",
 		"fewVotes": "Fewer than {count} votes",
-		"tooFewToShow": "Not enough people voted to show a result."
+		"tooFewToShow": "Not enough people voted to show a result.",
+		"eligibility": {
+			"inGroup": "Voting shows you’re in this group.",
+			"forGroup": "This poll is for {conditions}.",
+			"stillRead": "You can still bookmark it and see the result.",
+			"undisclosed": "You chose not to share your gender.",
+			"sheetTitle": "Check that you can vote",
+			"sheetUses": "To check, we use the {fields} in your profile.",
+			"fieldsGender": "gender",
+			"fieldsBirthday": "birthday",
+			"fieldsBoth": "gender and birthday",
+			"consent": "Use my profile to check voting conditions",
+			"consentHint": "Nobody sees your gender or birthday. You can turn this off in Settings.",
+			"consentRequired": "Turn this on to vote in this poll.",
+			"genderRequired": "Pick your gender.",
+			"birthdayRequired": "Enter your birthday.",
+			"confirm": "Save and vote"
+		}
 	},
 	"auth": {
 		"continueWithEmail": "Continue with email",
@@ -705,7 +722,11 @@
 		"deleteConfirmMismatch": "Type {username} to delete your account.",
 		"deleteLastAdmin": "You are the only active admin. Make someone else an admin before deleting your account.",
 		"tabGroups": "Invite lists",
-		"deleteCtaEllipsis": "Delete account…"
+		"deleteCtaEllipsis": "Delete account…",
+		"eligibilityConsent": "Use my profile for voting conditions",
+		"eligibilityConsentBody": "Some polls are only for some genders or age groups. With this on, your gender and birthday are checked against them when you vote. Nobody sees them, and turning it off keeps votes you already cast.",
+		"eligibilityConsentOn": "Your profile is used for voting conditions.",
+		"eligibilityConsentOff": "Your profile is no longer used for voting conditions."
 	},
 	"announcement": {
 		"label": "Announcement",
@@ -1590,7 +1611,7 @@
 			"60+": "60+"
 		},
 		"both": "{genders} aged {ages}",
-		"agesOnly": "People aged {ages}",
+		"agesOnly": "people aged {ages}",
 		"markLabel": "Who can vote: {conditions}",
 		"selfDeclared": "{conditions} can vote, going by what they put in their profile. Nobody checks it."
 	}

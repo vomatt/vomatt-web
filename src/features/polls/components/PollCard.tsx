@@ -276,6 +276,7 @@ export function PollCard({
 								isAuthed={isAuthed}
 								isOwner={isOwner}
 								isActing={!!acting}
+								onRecheck={refetch}
 							/>
 						)}
 					</m.div>

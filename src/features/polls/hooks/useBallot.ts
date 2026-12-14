@@ -14,8 +14,14 @@ import { castBallot, getMyBallot, getPoll, retractBallot } from '../service';
 import { derivePollStatus, getTurnout, shiftCount } from '../status';
 
 const PHONE_REQUIRED = 'vote.ballot.phone_verification_required';
+const PROFILE_INCOMPLETE = 'vote.ballot.profile_incomplete';
+const NOT_ELIGIBLE = 'vote.ballot.not_eligible';
 
-export type BallotOutcome = 'saved' | 'failed' | 'ended';
+/**
+ * `profileIncomplete` and `notEligible`: the Poll's voting conditions refused a first cast, which
+ * the card answers with the profile sheet or the not-eligible sentence rather than a toast.
+ */
+export type BallotOutcome = 'saved' | 'failed' | 'ended' | 'profileIncomplete' | 'notEligible';
 /** What a request in flight is doing: a first vote, a changed vote, a withdrawal or the anonymity switch. */
 export type BallotAction = 'vote' | 'update' | 'retract' | 'anonymous';
 
@@ -174,6 +180,12 @@ export function useBallot(poll: Poll, { isAuthed, anonymousByDefault, onPollEnde
 				onPollEnded();
 				return 'ended';
 			}
+			if (result.errorCode === PROFILE_INCOMPLETE) {
+				// The pick waits for the profile sheet's Save and vote
+				setSelected(next);
+				return 'profileIncomplete';
+			}
+			if (result.errorCode === NOT_ELIGIBLE) return 'notEligible';
 			if (isRateLimited(result)) toast.error(t('poll.tooManyVotes'));
 			// A Pro poll wants a verified phone: say so, with the way to add one (Settings' Account section)
 			else if (result.errorCode === PHONE_REQUIRED) {
