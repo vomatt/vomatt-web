@@ -35,6 +35,13 @@ const poll: Poll = {
 };
 
 describe('PollAbout', () => {
+	it('says who can vote, and that nobody checks what they declared', () => {
+		render(<PollAbout poll={{ ...poll, eligibility: { genders: ['FEMALE'], ageBands: ['18-29', '30-39'] } }} />);
+		expect(
+			screen.getByText('Women aged 18–29 or 30–39 can vote, going by what they put in their profile. Nobody checks it.')
+		).toBeInTheDocument();
+	});
+
 	it('names who can see choices on a community account’s “only me” Poll', () => {
 		render(
 			<PollAbout

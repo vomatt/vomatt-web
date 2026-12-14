@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import { Progress } from '@/components/ui/Progress';
-import { Eye, Lock, User } from '@/components/ui/SvgIcons';
+import { CircleUser, Eye, Lock, User } from '@/components/ui/SvgIcons';
 import { TideRule, TideRules } from '@/components/ui/TidePanel';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { accountName } from '@/features/communities/schema';
@@ -13,6 +13,7 @@ import { serverNow } from '@/lib/clock';
 import { topicHref } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
+import { describeEligibility } from '../eligibility';
 import { formatPollDate, formatPollMoment } from '../format';
 import { usePollStatus } from '../hooks/usePollStatus';
 import { useViewerClock } from '../hooks/useViewerClock';
@@ -30,6 +31,7 @@ export function PollAbout({ poll }: { poll: Poll }) {
 	// Empty until hydration, when the viewer's clock is known; the bar keeps its row meanwhile
 	const progress = poll.endTime ? (isHydrated ? timelineProgress(poll) : 0) : null;
 	const level = visibilityLevel(poll);
+	const conditions = describeEligibility(poll.eligibility, t, currentLanguage);
 	const creatorName = accountName({ username: poll.creatorUsername, displayName: poll.creatorDisplayName });
 
 	return (
@@ -98,6 +100,7 @@ export function PollAbout({ poll }: { poll: Poll }) {
 					<TideRules>
 						<TideRule icon={Lock}>{t('pollDetail.ruleSealed')}</TideRule>
 						<TideRule icon={User}>{t('pollDetail.ruleOneVote')}</TideRule>
+						{conditions && <TideRule icon={CircleUser}>{t('eligibility.selfDeclared', { conditions })}</TideRule>}
 						{level && <TideRule icon={Eye}>{t(`poll.visibility.${level}`, { name: creatorName })}</TideRule>}
 					</TideRules>
 

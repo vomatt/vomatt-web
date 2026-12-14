@@ -20,6 +20,7 @@ const values = {
 	voterVisibility: 'owner' as const,
 	audience: 'public' as const,
 	invitees: { users: [], emails: [], groups: [] },
+	eligibility: null,
 };
 
 // Stored outside saveDraft, as another tab would, so the list hears of it
@@ -158,10 +159,10 @@ describe('DraftList', () => {
 		expect(listDrafts()).toHaveLength(1);
 	});
 
-	it('fills in the Audience of a draft saved before it existed', () => {
-		const { audience: _audience, invitees: _invitees, ...old } = values;
+	it('fills in the Audience and voting conditions of a draft saved before they existed', () => {
+		const { audience: _audience, invitees: _invitees, eligibility: _eligibility, ...old } = values;
 		storeRaw([{ id: 'd1', savedAt: '', values: old }]);
-		expect(listDrafts()[0].values).toMatchObject({ audience: 'public', invitees: { users: [] } });
+		expect(listDrafts()[0].values).toMatchObject({ audience: 'public', invitees: { users: [] }, eligibility: null });
 	});
 
 	it('skips a malformed draft instead of hiding them all', () => {

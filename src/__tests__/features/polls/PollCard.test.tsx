@@ -1520,3 +1520,16 @@ describe('PollCard: a poll with voting conditions below the minimum Turnout', ()
 		expect(mockGetResults).not.toHaveBeenCalled();
 	});
 });
+
+describe('PollCard: voting conditions label', () => {
+	it('names who can vote after the post time, for screen readers too', () => {
+		render(<PollCard poll={{ ...openPoll, eligibility: { genders: ['MALE'] } }} viewerId="user-voter" />);
+		expect(screen.getByText('Who can vote: Men')).toHaveClass('sr-only');
+		expect(screen.getByText('Men')).toBeInTheDocument();
+	});
+
+	it('shows none on a poll anyone can vote in', () => {
+		render(<PollCard poll={openPoll} viewerId="user-voter" />);
+		expect(screen.queryByText(/^Who can vote:/)).not.toBeInTheDocument();
+	});
+});

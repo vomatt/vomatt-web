@@ -4,6 +4,7 @@ import en from '@/locales/en.json';
 import zh from '@/locales/zh.json';
 import type { LanguageCode } from '@/types';
 
+import { interpolate, type TranslationValues } from './interpolate';
 import { toLocaleTag } from './locale';
 
 /**
@@ -35,4 +36,15 @@ export async function getServerLocale(): Promise<{
 export async function getServerMessages() {
 	const { language } = await getServerLocale();
 	return { language, messages: language === 'zh' ? zh : en };
+}
+
+/** `t` for server-rendered text, reading the same strings as useLanguage() in components. */
+export async function getServerT() {
+	const { language, messages } = await getServerMessages();
+	const t = (key: string, values?: TranslationValues) => {
+		const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages);
+		if (typeof text !== 'string') return key;
+		return values ? interpolate(text, values) : text;
+	};
+	return { language, t };
 }

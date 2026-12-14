@@ -287,6 +287,8 @@ export interface PollInput {
 	invitees?: InviteesInput;
 	/** On edit the list replaces the Poll's tags, so pass the ones to keep. Omitted: none on create. */
 	tagIds?: string[];
+	/** Null or omitted: anyone may vote (on edit, the conditions are cleared). */
+	eligibility?: Eligibility | null;
 }
 
 export type Comment = z.infer<typeof CommentSchema>;

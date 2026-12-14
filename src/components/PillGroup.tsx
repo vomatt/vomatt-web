@@ -14,13 +14,13 @@ type PillGroupProps<T extends string> = {
 	note?: string;
 	/** Under the pills, e.g. what the chosen one means. */
 	hint?: string;
-	/** Undefined while nothing is chosen. */
-	value: T | undefined;
+	/** Undefined while nothing is chosen. An array presses every pill in it: the caller toggles on change. */
+	value: T | readonly T[] | undefined;
 	onChange: (value: T) => void;
 	options: { value: T; label: string }[];
 };
 
-/** One choice of a few, as toggle pills that wrap. */
+/** One choice of a few, or any of a few (`value` an array), as toggle pills that wrap. */
 export function PillGroup<T extends string>({
 	legend,
 	legendClassName = 'text-body-4 leading-snug font-medium',
@@ -35,6 +35,7 @@ export function PillGroup<T extends string>({
 	const noteId = useId();
 	const hintId = useId();
 	const describedBy = [note && noteId, hint && hintId].filter(Boolean).join(' ') || undefined;
+	const isPressed = (option: T) => (Array.isArray(value) ? value.includes(option) : option === value);
 	const label = (
 		<span id={legendId} className={cn('block', legendClassName)}>
 			{legend}
@@ -61,8 +62,8 @@ export function PillGroup<T extends string>({
 						key={option.value}
 						type="button"
 						size="sm"
-						variant={option.value === value ? 'default' : 'outline'}
-						aria-pressed={option.value === value}
+						variant={isPressed(option.value) ? 'default' : 'outline'}
+						aria-pressed={isPressed(option.value)}
 						className="rounded-full"
 						onClick={() => onChange(option.value)}
 					>

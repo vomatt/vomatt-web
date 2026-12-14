@@ -57,6 +57,8 @@ function toRequestBody(input: PollInput) {
 		voterVisibility: toApiVoterVisibility(input.voterVisibility),
 		audience: input.audience && toApiAudience(input.audience),
 		tagIds: input.tagIds,
+		// `{}` clears the conditions on edit and means none on create; null would keep them on edit
+		eligibility: input.eligibility ?? {},
 		// Other Audiences send no lists: the API rejects them, and switching away removes the Invitees
 		...(input.audience === 'invite-only' &&
 			input.invitees && {

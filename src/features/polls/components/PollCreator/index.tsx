@@ -50,7 +50,7 @@ import { FieldMessage } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { menuItemClassName, menuPopupClassName } from '@/components/ui/menu';
-import { Eye, GripVertical, Lock, Plus, User, Users, X } from '@/components/ui/SvgIcons';
+import { CircleUser, Eye, GripVertical, Lock, Plus, User, Users, X } from '@/components/ui/SvgIcons';
 import { Textarea } from '@/components/ui/Textarea';
 import { TideRule, TideRules } from '@/components/ui/TidePanel';
 import { ENTER, EXIT, Unfold } from '@/components/Unfold';
@@ -60,13 +60,17 @@ import { accountName } from '@/features/communities/schema';
 import { trackEvent } from '@/lib/analytics';
 import { apiErrorText } from '@/lib/api/error-text';
 import { settle } from '@/lib/api/settle';
+import { toLocaleTag } from '@/lib/locale';
 import { pollHref } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { deleteDraft, type PollDraft, saveDraft } from '../../drafts';
+import { describeEligibility, hasConditions } from '../../eligibility';
 import { joinSentences } from '../../format';
 import {
+	AGE_BANDS,
 	AudienceSchema,
+	ELIGIBILITY_GENDERS,
 	type Poll,
 	POLL_DESCRIPTION_MAX,
 	POLL_OPTION_MAX,
@@ -78,6 +82,7 @@ import {
 import { createPoll, updatePoll } from '../../service';
 import {
 	derivePollStatus,
+	MIN_TURNOUT,
 	type PollStatus,
 	visibilityLevel,
 } from '../../status';
@@ -289,7 +294,7 @@ export function PollCreator({
 		control,
 		name: 'options',
 	});
-	const [title, description, options, startTime, voterVisibility, audience] =
+	const [title, description, options, startTime, chosenVisibility, audience, eligibility] =
 		useWatch({
 			control,
 			name: [
@@ -299,9 +304,16 @@ export function PollCreator({
 				'startTime',
 				'voterVisibility',
 				'audience',
+				'eligibility',
 			],
 		});
 	const isInviteOnly = audience === 'invite-only';
+	// "Some people", picked or not: an Invite-only Poll has none, its Invitees are who votes
+	const limitsVoters = !isInviteOnly && eligibility !== null;
+	// What is sent: a Poll with conditions hides who voted, whatever was chosen before
+	const voterVisibility: VoterVisibility = limitsVoters ? 'nobody' : chosenVisibility;
+	// Switching to Invite-only took conditions away; the group says so until Audience changes again
+	const [conditionsCleared, setConditionsCleared] = useState(false);
 	const titleRef = useRef<HTMLHeadingElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const reduceMotion = useReducedMotion();
@@ -429,6 +441,23 @@ export function PollCreator({
 			shouldValidate: !!errors.endTime,
 		});
 		setEndPreset(key);
+	};
+
+	const setEligibility = (value: PollFormValues['eligibility']) =>
+		setValue('eligibility', value, { shouldDirty: true, shouldValidate: isSubmitted });
+
+	const toggleCondition = <K extends 'genders' | 'ageBands'>(kind: K, value: NonNullable<PollFormValues['eligibility']>[K][number]) => {
+		if (!eligibility) return;
+		const current: string[] = eligibility[kind];
+		const next = current.includes(value) ? current.filter((item) => item !== value) : [...current, value];
+		setEligibility({ ...eligibility, [kind]: next });
+	};
+
+	const changeAudience = (value: PollFormValues['audience'], onChange: (value: PollFormValues['audience']) => void) => {
+		onChange(value);
+		const clearing = value === 'invite-only' && hasConditions(eligibility);
+		if (clearing) setEligibility(null);
+		setConditionsCleared(clearing);
 	};
 
 	const reapplyPreset = () => {
@@ -630,6 +659,14 @@ export function PollCreator({
 													<TideRule icon={Users}>
 														{t(`pollCreator.ruleAudience.${audience}`)}
 													</TideRule>
+													{limitsVoters && (
+														<TideRule icon={CircleUser}>
+															{t('pollCreator.whoCanVote.rule', {
+																conditions: describeEligibility(eligibility, t, currentLanguage) ?? '',
+																count: MIN_TURNOUT.toLocaleString(toLocaleTag(currentLanguage)),
+															})}
+														</TideRule>
+													)}
 													<TideRule icon={Lock}>
 														{t('pollCreator.ruleSealed')}
 													</TideRule>
@@ -1030,11 +1067,12 @@ export function PollCreator({
 															<PillGroup
 																legend={t('pollCreator.audienceLabel')}
 																note={t('pollCreator.audienceNote')}
+																// "Anyone can vote" stops being true once conditions are set
 																hint={t(
-																	`pollCreator.audienceHint.${field.value}`
+																	`pollCreator.${limitsVoters ? 'audienceHintLimited' : 'audienceHint'}.${field.value}`
 																)}
 																value={field.value}
-																onChange={field.onChange}
+																onChange={(value) => changeAudience(value, field.onChange)}
 																options={AudienceSchema.options.map(
 																	(value) => ({
 																		value,
@@ -1090,8 +1128,78 @@ export function PollCreator({
 
 													<Controller
 														control={control}
+														name="eligibility"
+														render={({ field }) =>
+															isInviteOnly ? (
+																<div>
+																	<p className={LABEL}>{t('pollCreator.whoCanVote.label')}</p>
+																	<p className="mt-0.5 text-caption-1 text-muted-foreground">
+																		{t(conditionsCleared ? 'pollCreator.whoCanVote.cleared' : 'pollCreator.whoCanVote.inviteOnly')}
+																	</p>
+																</div>
+															) : (
+																// Takes the focus when a pick is missing, so the error under it is in view
+																<div ref={field.ref} tabIndex={-1} className="outline-none">
+																	<PillGroup
+																		legend={t('pollCreator.whoCanVote.label')}
+																		hint={t(field.value ? 'pollCreator.whoCanVote.hintSome' : 'pollCreator.whoCanVote.hintEveryone')}
+																		value={field.value ? 'some' : 'everyone'}
+																		onChange={(value) =>
+																			setEligibility(value === 'some' ? (field.value ?? { genders: [], ageBands: [] }) : null)
+																		}
+																		options={(['everyone', 'some'] as const).map((value) => ({
+																			value,
+																			label: t(`pollCreator.whoCanVote.${value}`),
+																		}))}
+																	/>
+																	<AnimatePresence initial={false}>
+																		{field.value && (
+																			<Unfold key="conditions">
+																				<div className="space-y-5 pt-5">
+																					<PillGroup
+																						legend={t('pollCreator.whoCanVote.genderLabel')}
+																						value={field.value.genders}
+																						onChange={(value) => toggleCondition('genders', value)}
+																						options={ELIGIBILITY_GENDERS.map((value) => ({
+																							value,
+																							label: t(`eligibility.gender.${value}`),
+																						}))}
+																					/>
+																					<PillGroup
+																						legend={t('pollCreator.whoCanVote.ageLabel')}
+																						value={field.value.ageBands}
+																						onChange={(value) => toggleCondition('ageBands', value)}
+																						options={AGE_BANDS.map((value) => ({
+																							value,
+																							label: t(`eligibility.age.${value}`),
+																						}))}
+																					/>
+																					<p className="text-caption-2 empty:hidden">
+																						<FieldMessage
+																							errors={fieldErrors('eligibility-error', [errors.eligibility?.message])}
+																						/>
+																					</p>
+																				</div>
+																			</Unfold>
+																		)}
+																	</AnimatePresence>
+																</div>
+															)
+														}
+													/>
+
+													<Controller
+														control={control}
 														name="voterVisibility"
-														render={({ field }) => (
+														render={({ field }) =>
+															limitsVoters ? (
+																<div>
+																	<p className={LABEL}>{t('pollCreator.visibilityLabel')}</p>
+																	<p className="mt-0.5 text-caption-1 text-muted-foreground">
+																		{t('pollCreator.whoCanVote.visibilityLocked')}
+																	</p>
+																</div>
+															) : (
 															<PillGroup
 																legend={t('pollCreator.visibilityLabel')}
 																note={t('pollCreator.visibilityNote')}
@@ -1103,7 +1211,8 @@ export function PollCreator({
 																	label: visibilityText('visibility', value),
 																}))}
 															/>
-														)}
+															)
+														}
 													/>
 												</section>
 											</>
