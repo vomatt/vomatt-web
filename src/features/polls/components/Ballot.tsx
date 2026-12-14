@@ -21,12 +21,15 @@ import { accountName } from '@/features/communities/schema';
 import { useHydrated } from '@/hooks/useHydrated';
 import { cn } from '@/lib/utils';
 
+import { describeEligibility, hasConditions } from '../eligibility';
 import { formatFromNow } from '../format';
 import { holdVote, releaseHeldVote, takeHeldVote } from '../heldVote';
 import type { BallotState } from '../hooks/useBallot';
 import type { Poll } from '../schema';
 import { type PollStatus, revealTime, visibilityLevel } from '../status';
+import { viewerGender } from '../viewerGender';
 import { BallotBoxIcon, BallotMark, SelectionHighlight } from './BallotMotion';
+import { EligibilitySheet } from './EligibilitySheet';
 import { Seal } from './Seal';
 
 type BallotProps = {
@@ -39,6 +42,8 @@ type BallotProps = {
 	isOwner: boolean;
 	/** Acting as a community account, which never votes: the options show, but can't be picked. */
 	isActing: boolean;
+	/** Reloads the Poll, for a fresh `myEligibility` after a cast its voting conditions refused. */
+	onRecheck: () => Promise<void>;
 };
 
 /** What the viewer is doing with a cast Ballot. Without a Ballot the card shows the Vote pane instead. */
@@ -57,6 +62,7 @@ export function Ballot({
 	isAuthed,
 	isOwner,
 	isActing,
+	onRecheck,
 }: BallotProps) {
 	const { t, currentLanguage } = useLanguage();
 	const isHydrated = useHydrated();
@@ -80,14 +86,33 @@ export function Ballot({
 		pendingAction,
 	} = ballot;
 	const isScheduled = status === 'scheduled';
+	const limitsVoters = hasConditions(poll.eligibility);
+	// The option waiting on the profile sheet, before a first vote on a Poll with voting conditions
+	const [sheetOption, setSheetOption] = useState<string | null>(null);
+	// Not eligible because they chose not to share their gender: said, never pushed to change
+	const [undisclosed, setUndisclosed] = useState(false);
 	// A first vote in flight already has a Ballot; its Vote button stays (busy) until it is in
 	const view = isActing
 		? 'acting'
 		: isScheduled
 			? 'scheduled'
-			: !myOptionId || pendingAction === 'vote'
-				? 'vote'
-				: mode.kind;
+			: poll.myEligibility === 'NOT_ELIGIBLE' && !myOptionId
+				? 'notEligible'
+				: !myOptionId || pendingAction === 'vote'
+					? 'vote'
+					: mode.kind;
+	const asksGender = view === 'notEligible' && !!poll.eligibility?.genders?.length;
+	useEffect(() => {
+		if (!asksGender) return;
+		let current = true;
+		viewerGender()
+			.then((gender) => current && setUndisclosed(gender === 'UNDISCLOSED'))
+			// Without the profile the sentence just leaves out why
+			.catch(() => {});
+		return () => {
+			current = false;
+		};
+	}, [asksGender]);
 	// A pick waits on Vote or Update vote; on phones that row stays on screen until it is pressed
 	const awaitsConfirm = (view === 'vote' && !!selected) || view === 'updating';
 	// One id per Ballot, not per Poll: the feed card and the Poll page each have a Ballot for the same Poll,
@@ -130,23 +155,44 @@ export function Ballot({
 		setMode({ kind: 'sealed' });
 	};
 
+	const castNow = async (optionId: string) => {
+		// A small tap on phones, like the ballot hitting the bottom of the box
+		navigator.vibrate?.(12);
+		const outcome = await ballot.cast(optionId);
+		if (outcome === 'saved') {
+			setMode({ kind: 'sealed' });
+			setCasts((count) => count + 1);
+			setAnnouncement(
+				t(ballot.replacedBallot() ? 'poll.voteUpdated' : 'poll.voteCast')
+			);
+			// The profile sheet made them eligible: a later first vote (after withdrawing) needs no sheet
+			if (poll.myEligibility === 'PROFILE_INCOMPLETE') void onRecheck();
+		} else if (outcome === 'failed') {
+			shake();
+		} else if (outcome === 'profileIncomplete') {
+			// Reload first: the sheet asks for what the API says is missing now
+			await onRecheck();
+			setSheetOption(optionId);
+		} else if (outcome === 'notEligible') {
+			// Shows the not-eligible sentence in place of Vote
+			await onRecheck();
+		}
+	};
+
 	/** Casts once signed in; a guest signs in first. `resume` reopens sign-in at the code step a reload interrupted. */
 	const requestCast = (optionId: string, resume?: boolean) =>
 		requireAuth(async () => {
 			releaseHeldVote();
-			// A small tap on phones, like the ballot hitting the bottom of the box
-			navigator.vibrate?.(12);
-			const outcome = await ballot.cast(optionId);
-			if (outcome === 'saved') {
-				setMode({ kind: 'sealed' });
-				setCasts((count) => count + 1);
-				setAnnouncement(
-					t(ballot.replacedBallot() ? 'poll.voteUpdated' : 'poll.voteCast')
-				);
-			} else if (outcome === 'failed') {
-				shake();
-			}
+			// Cast even when this copy says the profile is incomplete: it may predate a save on another card,
+			// and a refusal reloads the Poll before the sheet asks for what is still missing
+			await castNow(optionId);
 		}, releaseHeldVote, resume);
+
+	const castAfterSheet = () => {
+		const optionId = sheetOption;
+		setSheetOption(null);
+		if (optionId) void castNow(optionId);
+	};
 
 	const castSelected = () => {
 		if (!selected) return;
@@ -301,7 +347,7 @@ export function Ballot({
 			<form onSubmit={(event) => event.preventDefault()}>
 				<fieldset
 					ref={optionsRef}
-					disabled={isScheduled || isActing || isPending}
+					disabled={isScheduled || isActing || isPending || view === 'notEligible'}
 					// A short name: the question is the heading right above, so naming the group by it reads it twice
 					aria-label={t('poll.options')}
 					// Takes the focus after a withdrawal, while the radios are still disabled by the request
@@ -323,7 +369,7 @@ export function Ballot({
 									isSelected
 										? 'z-10 border-transparent'
 										: 'hover:border-border-strong',
-									(isScheduled || isActing) &&
+									(isScheduled || isActing || view === 'notEligible') &&
 										'cursor-not-allowed text-muted-foreground'
 								)}
 							>
@@ -368,6 +414,14 @@ export function Ballot({
 				</div>
 			) : view === 'scheduled' ? (
 				opensHint
+			) : view === 'notEligible' ? (
+				<p className="text-caption-1 leading-snug text-pretty text-muted-foreground">
+					{t('poll.eligibility.forGroup', {
+						conditions: describeEligibility(poll.eligibility, t, currentLanguage, { midSentence: true }) ?? '',
+					})}{' '}
+					{undisclosed && `${t('poll.eligibility.undisclosed')} `}
+					{t('poll.eligibility.stillRead')}
+				</p>
 			) : (
 				// The name line rides in the sticky confirm row too: on phones it stays in view while Vote does
 				<div
@@ -379,6 +433,13 @@ export function Ballot({
 					{/* One line through voting, changing and withdrawing, so it never moves. It says what the vote does:
 					    who sees the choice once the poll ends, or that it is counted unnamed. Before a vote the choice
 					    rides along with it; after, it applies at once */}
+					{/* Voting says something about the voter; they read it before they do. No name line here: such a Poll
+					    shows nobody's choice */}
+					{limitsVoters && (
+						<p className="text-caption-1 leading-snug text-pretty text-muted-foreground">
+							{t('poll.eligibility.inGroup')}
+						</p>
+					)}
 					{canHideName && (
 						<NameLine
 							hidden={anonymous}
@@ -425,6 +486,15 @@ export function Ballot({
 			<p role="status" aria-live="polite" className="sr-only">
 				{announcement}
 			</p>
+			{limitsVoters && (
+				<EligibilitySheet
+					open={sheetOption !== null}
+					eligibility={poll.eligibility!}
+					missing={poll.myEligibilityMissing ?? []}
+					onCancel={() => setSheetOption(null)}
+					onSaved={castAfterSheet}
+				/>
+			)}
 			<AlertDialog
 				open={confirmingWithdraw}
 				onOpenChange={setConfirmingWithdraw}
