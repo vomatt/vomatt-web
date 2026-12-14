@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { BIRTHDAY_MIN, latestBirthday } from '@/features/profiles/birthday';
 import { genderLabel } from '@/features/profiles/name';
+import { aboutHref } from '@/lib/aboutSite';
 import { apiErrorText } from '@/lib/api/error-text';
 import { editProfile } from '@/lib/api/services/users';
 import { settle } from '@/lib/api/settle';
@@ -141,7 +142,16 @@ export function EligibilitySheet({ open, eligibility, missing, onCancel, onSaved
 											{t('poll.eligibility.consent')}
 										</span>
 										<span id="eligibility-consent-sheet-hint" className="text-caption-1 text-muted-foreground">
-											{t('poll.eligibility.consentHint')}
+											{t('poll.eligibility.consentHint')}{' '}
+											{/* A new tab: leaving would lose the pick waiting on this sheet */}
+											<a
+												href={aboutHref('privacy-policy', currentLanguage)}
+												target="_blank"
+												rel="noopener"
+												className="underline underline-offset-2"
+											>
+												{t('common.privacyPolicy')}
+											</a>
 										</span>
 									</span>
 									<Switch

@@ -25,7 +25,8 @@
 		"notFoundTitle": "找不到頁面",
 		"notFoundBody": "找不到你要的內容。",
 		"goHome": "回到首頁",
-		"skipToContent": "跳到主要內容"
+		"skipToContent": "跳到主要內容",
+		"privacyPolicy": "隱私權政策"
 	},
 	"navigation": {
 		"home": "首頁",
@@ -597,7 +598,7 @@
 			"fieldsBirthday": "生日",
 			"fieldsBoth": "性別和生日",
 			"consent": "用個人資料檢查投票條件",
-			"consentHint": "沒有人看得到你的性別或生日。你可以在設定中關閉。",
+			"consentHint": "其他會員看不到你的性別或生日。你填寫的內容會存到個人資料。不開啟就無法參與這類投票，其他功能不受影響。你可以隨時在設定中關閉。",
 			"consentRequired": "請開啟才能參與這個投票。",
 			"genderRequired": "請選擇你的性別。",
 			"birthdayRequired": "請輸入你的生日。",
@@ -713,7 +714,7 @@
 		"tabGroups": "邀請名單",
 		"deleteCtaEllipsis": "刪除帳號…",
 		"eligibilityConsent": "用個人資料檢查投票條件",
-		"eligibilityConsentBody": "有些投票只開放給特定性別或年齡層。開啟後，投票時會用你的性別和生日檢查是否符合。沒有人看得到這些資料，關閉後已投出的票也不受影響。",
+		"eligibilityConsentBody": "有些投票只開放給特定性別或年齡層。開啟後，你在這類投票投票時，我們會用你的性別和由生日算出的年齡層檢查是否符合。其他會員看不到你的性別或生日，但投票代表你被計入這個族群，結果要等 10 人以上投票才會顯示。關閉時，你無法參與這類投票，其他功能不受影響。關閉後不再檢查，已投出的票會保留。",
 		"eligibilityConsentOn": "你的個人資料會用來檢查投票條件。",
 		"eligibilityConsentOff": "你的個人資料不再用來檢查投票條件。"
 	},

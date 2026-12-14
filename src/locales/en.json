@@ -25,7 +25,8 @@
 		"notFoundTitle": "Page not found",
 		"notFoundBody": "We couldn’t find what you were looking for.",
 		"goHome": "Go home",
-		"skipToContent": "Skip to content"
+		"skipToContent": "Skip to content",
+		"privacyPolicy": "Privacy Policy"
 	},
 	"navigation": {
 		"home": "Home",
@@ -608,7 +609,7 @@
 			"fieldsBirthday": "birthday",
 			"fieldsBoth": "gender and birthday",
 			"consent": "Use my profile to check voting conditions",
-			"consentHint": "Nobody sees your gender or birthday. You can turn this off in Settings.",
+			"consentHint": "Other members never see your gender or birthday. Your answers are saved to your profile. Without this, you can’t vote in polls like this one; nothing else changes. You can turn it off in Settings.",
 			"consentRequired": "Turn this on to vote in this poll.",
 			"genderRequired": "Pick your gender.",
 			"birthdayRequired": "Enter your birthday.",
@@ -724,7 +725,7 @@
 		"tabGroups": "Invite lists",
 		"deleteCtaEllipsis": "Delete account…",
 		"eligibilityConsent": "Use my profile for voting conditions",
-		"eligibilityConsentBody": "Some polls are only for some genders or age groups. With this on, your gender and birthday are checked against them when you vote. Nobody sees them, and turning it off keeps votes you already cast.",
+		"eligibilityConsentBody": "Some polls are only for certain genders or age groups. With this on, when you vote in one, we check your gender and the age group from your birthday against it. Other members never see your gender or birthday, but your vote counts you in that group, and results show only after 10 people have voted. With this off, you can’t vote in those polls; nothing else changes. Turning it off stops new checks and keeps votes you already cast.",
 		"eligibilityConsentOn": "Your profile is used for voting conditions.",
 		"eligibilityConsentOff": "Your profile is no longer used for voting conditions."
 	},

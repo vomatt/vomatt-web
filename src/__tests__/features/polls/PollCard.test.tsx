@@ -1590,6 +1590,8 @@ describe('PollCard: voting by voting conditions', () => {
 			screen.getByText('This poll is for women aged 18–29. To check, we use the gender and birthday in your profile.')
 		).toBeInTheDocument();
 		expect(screen.queryByLabelText('Birthday')).not.toBeInTheDocument();
+		// The Privacy Policy opens apart, so the pick waiting here survives
+		expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('target', '_blank');
 
 		// Nothing filled in: each missing piece says so, and nothing is saved
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and vote' })));

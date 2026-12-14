@@ -228,6 +228,11 @@ describe('AccountSettings', () => {
 		expect(toggle).not.toBeChecked();
 		fireEvent.click(toggle);
 		expect(editProfile).toHaveBeenCalledWith({ eligibilityConsent: true });
+		expect(toggle).toHaveAccessibleDescription(/your vote counts you in that group.*Privacy Policy$/);
+		expect(within(toggle.closest('label')!).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+			'href',
+			expect.stringMatching(/\/privacy-policy$/)
+		);
 		await waitFor(() =>
 			expect(screen.getByRole('status')).toHaveTextContent('Your profile is used for voting conditions.')
 		);
