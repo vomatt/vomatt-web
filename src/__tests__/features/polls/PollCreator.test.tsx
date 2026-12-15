@@ -749,10 +749,14 @@ describe('PollCreator', () => {
 		fireEvent.click(pill('By gender or age'));
 		fireEvent.click(pill('Women'));
 		fireEvent.click(pill('18–29'));
-		expect(screen.getByText('Nobody sees who voted in a poll with voting conditions.')).toBeInTheDocument();
-		expect(screen.getByText(/the voting conditions decide who votes\.$/)).toBeInTheDocument();
-		expect(screen.queryByText(/Anyone can vote\./)).not.toBeInTheDocument();
-		expect(screen.queryByRole('button', { name: 'Only me' })).not.toBeInTheDocument();
+		expect(screen.getByRole('group', { name: 'After it ends, who can see what each person chose?' })).toHaveAccessibleDescription(
+			'Voters are shown this before they vote. Nobody sees who voted in a poll with voting conditions.'
+		);
+		expect(screen.getByRole('group', { name: 'Who can see and vote?' })).toHaveAccessibleDescription(
+			/the voting conditions decide who votes\.$/
+		);
+		expect(pill('Only me')).toHaveAttribute('aria-disabled', 'true');
+		expect(pill('Nobody')).toHaveAttribute('aria-pressed', 'true');
 		await toReview();
 		expect(
 			screen.getByText(

@@ -13,11 +13,13 @@ type PillGroupProps<T extends string> = {
 	/** Under the legend. */
 	note?: string;
 	/** Under the pills, e.g. what the chosen one means. */
-	hint?: string;
+	hint?: ReactNode;
 	/** Undefined while nothing is chosen. An array presses every pill in it: the caller toggles on change. */
 	value: T | readonly T[] | undefined;
 	onChange: (value: T) => void;
 	options: { value: T; label: string }[];
+	/** Shows the choice but locks it; say why in `hint`. */
+	disabled?: boolean;
 };
 
 /** One choice of a few, or any of a few (`value` an array), as toggle pills that wrap. */
@@ -30,6 +32,7 @@ export function PillGroup<T extends string>({
 	value,
 	onChange,
 	options,
+	disabled,
 }: PillGroupProps<T>) {
 	const legendId = useId();
 	const noteId = useId();
@@ -64,6 +67,9 @@ export function PillGroup<T extends string>({
 						size="sm"
 						variant={isPressed(option.value) ? 'default' : 'outline'}
 						aria-pressed={isPressed(option.value)}
+						disabled={disabled}
+						// Stays in the tab order, so the locked choice and its hint are still read; pressed keeps its fill
+						focusableWhenDisabled
 						className="rounded-full"
 						onClick={() => onChange(option.value)}
 					>

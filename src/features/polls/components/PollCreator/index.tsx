@@ -162,6 +162,20 @@ function OptionItem({
 	);
 }
 
+/** Shows one text in the room of the taller, so switching to the other doesn't move what follows. */
+function Reserved({ shown, other }: { shown: string; other?: string }) {
+	return (
+		<span className="grid *:col-start-1 *:row-start-1">
+			<span>{shown}</span>
+			{other && (
+				<span aria-hidden className="invisible">
+					{other}
+				</span>
+			)}
+		</span>
+	);
+}
+
 /** One step's content; inert while it leaves, since it is laid over the step that replaced it. */
 function StepLayer({ children }: { children: ReactNode }) {
 	const isPresent = useIsPresent();
@@ -1068,9 +1082,13 @@ export function PollCreator({
 																legend={t('pollCreator.audienceLabel')}
 																note={t('pollCreator.audienceNote')}
 																// "Anyone can vote" stops being true once conditions are set
-																hint={t(
-																	`pollCreator.${limitsVoters ? 'audienceHintLimited' : 'audienceHint'}.${field.value}`
-																)}
+																hint={
+																	<Reserved
+																		shown={t(`pollCreator.${limitsVoters ? 'audienceHintLimited' : 'audienceHint'}.${field.value}`)}
+																		// Invite-only can't have conditions, so its hint never switches
+																		other={field.value === 'invite-only' ? undefined : t(`pollCreator.${limitsVoters ? 'audienceHint' : 'audienceHintLimited'}.${field.value}`)}
+																	/>
+																}
 																value={field.value}
 																onChange={(value) => changeAudience(value, field.onChange)}
 																options={AudienceSchema.options.map(
@@ -1174,12 +1192,14 @@ export function PollCreator({
 																							label: t(`eligibility.age.${value}`),
 																						}))}
 																					/>
-																					<p className="text-caption-2 empty:hidden">
-																						<FieldMessage
-																							errors={fieldErrors('eligibility-error', [errors.eligibility?.message])}
-																						/>
-																					</p>
 																				</div>
+																				{/* Kept mounted (and empty, it takes no room) so a screen reader hears the error when it appears */}
+																				<p className="text-caption-2 has-[[aria-live]:not(:empty)]:pt-2">
+																					<FieldMessage
+																						className="min-h-0"
+																						errors={fieldErrors('eligibility-error', [errors.eligibility?.message])}
+																					/>
+																				</p>
 																			</Unfold>
 																		)}
 																	</AnimatePresence>
@@ -1191,28 +1211,26 @@ export function PollCreator({
 													<Controller
 														control={control}
 														name="voterVisibility"
-														render={({ field }) =>
-															limitsVoters ? (
-																<div>
-																	<p className={LABEL}>{t('pollCreator.visibilityLabel')}</p>
-																	<p className="mt-0.5 text-caption-1 text-muted-foreground">
-																		{t('pollCreator.whoCanVote.visibilityLocked')}
-																	</p>
-																</div>
-															) : (
+														// Locked rather than swapped for a note, so picking conditions doesn't change its height
+														render={({ field }) => (
 															<PillGroup
 																legend={t('pollCreator.visibilityLabel')}
 																note={t('pollCreator.visibilityNote')}
-																hint={visibilityText('visibility', field.value, 'Hint')}
-																value={field.value}
+																hint={
+																	<Reserved
+																		shown={limitsVoters ? t('pollCreator.whoCanVote.visibilityLocked') : visibilityText('visibility', field.value, 'Hint')}
+																		other={limitsVoters ? visibilityText('visibility', field.value, 'Hint') : t('pollCreator.whoCanVote.visibilityLocked')}
+																	/>
+																}
+																value={voterVisibility}
 																onChange={field.onChange}
+																disabled={limitsVoters}
 																options={VISIBILITY_ORDER.map((value) => ({
 																	value,
 																	label: visibilityText('visibility', value),
 																}))}
 															/>
-															)
-														}
+														)}
 													/>
 												</section>
 											</>
