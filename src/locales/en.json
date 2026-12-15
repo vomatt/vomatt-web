@@ -1142,11 +1142,14 @@
 			"not_allowed": "Voting period has ended or not started",
 			"ballot": {
 				"community_not_allowed": "Community accounts don’t vote.",
-				"phone_verification_required": "This poll asks for a verified phone number. Add yours in Settings, then vote."
+				"phone_verification_required": "This poll asks for a verified phone number. Add yours in Settings, then vote.",
+				"profile_incomplete": "Turn on profile checks and complete your profile to vote in this poll.",
+				"not_eligible": "This poll is limited to a group you are not in."
 			},
 			"ended": "This poll has ended; ballots can no longer be cast or retracted",
 			"results": {
-				"sealed": "Results are sealed until the poll ends"
+				"sealed": "Results are sealed until the poll ends",
+				"too_few": "Too few people voted to show the results"
 			},
 			"voters": {
 				"hidden": "You are not allowed to see who voted in this poll"

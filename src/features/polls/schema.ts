@@ -41,7 +41,7 @@ export const ThreadCommentSchema = CommentSchema.extend({
 	repliesNextCursor: z.string().nullish(),
 });
 
-/** Counts are withheld (null) until a Poll has Ended; read as undefined. */
+/** Counts are withheld (null) until a Poll has Ended, or below the minimum Turnout; read as undefined. */
 export const PollOptionSchema = z.object({
 	id: z.string(),
 	text: z.string(),
@@ -197,8 +197,17 @@ export const PollSchema = z.object({
 	inviteeCount: z.number().int().nullish(),
 	/** Owner only: whether the Poll can still be Deleted. Null for everyone else. */
 	deletable: z.boolean().nullish(),
-	totalVotes: z.number().int().optional(),
-	participantCount: z.number().int().optional(),
+	/** Null (read as undefined) while a Poll with voting conditions holds fewer Ballots than the minimum Turnout. */
+	totalVotes: z
+		.number()
+		.int()
+		.nullish()
+		.transform((count) => count ?? undefined),
+	participantCount: z
+		.number()
+		.int()
+		.nullish()
+		.transform((count) => count ?? undefined),
 	commentCount: z.number().int().optional(),
 	/** Distinct signed-in users who shared the Poll; 0 when none. */
 	shareCount: z.number().int().optional(),

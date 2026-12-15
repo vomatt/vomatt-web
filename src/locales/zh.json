@@ -1130,11 +1130,14 @@
 			"not_allowed": "投票尚未開始或已結束",
 			"ballot": {
 				"community_not_allowed": "社群帳號不投票。",
-				"phone_verification_required": "這個投票需要已驗證的手機號碼。請先到設定新增，再回來投票。"
+				"phone_verification_required": "這個投票需要已驗證的手機號碼。請先到設定新增，再回來投票。",
+				"profile_incomplete": "請開啟個人資料檢查並補齊資料才能參與此投票。",
+				"not_eligible": "此投票僅限特定族群參與。"
 			},
 			"ended": "投票已結束，無法再投票或撤回",
 			"results": {
-				"sealed": "投票結束前無法查看結果"
+				"sealed": "投票結束前無法查看結果",
+				"too_few": "參與人數不足，無法顯示結果"
 			},
 			"voters": {
 				"hidden": "你沒有權限查看此投票的投票者"
