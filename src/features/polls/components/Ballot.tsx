@@ -27,7 +27,6 @@ import { holdVote, releaseHeldVote, takeHeldVote } from '../heldVote';
 import type { BallotState } from '../hooks/useBallot';
 import type { Poll } from '../schema';
 import { type PollStatus, revealTime, visibilityLevel } from '../status';
-import { viewerGender } from '../viewerGender';
 import { BallotBoxIcon, BallotMark, SelectionHighlight } from './BallotMotion';
 import { EligibilitySheet } from './EligibilitySheet';
 import { Seal } from './Seal';
@@ -89,8 +88,6 @@ export function Ballot({
 	const limitsVoters = hasConditions(poll.eligibility);
 	// The option waiting on the profile sheet, before a first vote on a Poll with voting conditions
 	const [sheetOption, setSheetOption] = useState<string | null>(null);
-	// Not eligible because they chose not to share their gender: said, never pushed to change
-	const [undisclosed, setUndisclosed] = useState(false);
 	// A first vote in flight already has a Ballot; its Vote button stays (busy) until it is in
 	const view = isActing
 		? 'acting'
@@ -101,18 +98,8 @@ export function Ballot({
 				: !myOptionId || pendingAction === 'vote'
 					? 'vote'
 					: mode.kind;
-	const asksGender = view === 'notEligible' && !!poll.eligibility?.genders?.length;
-	useEffect(() => {
-		if (!asksGender) return;
-		let current = true;
-		viewerGender()
-			.then((gender) => current && setUndisclosed(gender === 'UNDISCLOSED'))
-			// Without the profile the sentence just leaves out why
-			.catch(() => {});
-		return () => {
-			current = false;
-		};
-	}, [asksGender]);
+	// Not eligible because they chose not to share their gender: said, never pushed to change
+	const undisclosed = view === 'notEligible' && poll.myEligibilityReason === 'GENDER_UNDISCLOSED';
 	// A pick waits on Vote or Update vote; on phones that row stays on screen until it is pressed
 	const awaitsConfirm = (view === 'vote' && !!selected) || view === 'updating';
 	// One id per Ballot, not per Poll: the feed card and the Poll page each have a Ballot for the same Poll,

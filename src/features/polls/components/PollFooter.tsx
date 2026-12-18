@@ -27,6 +27,8 @@ type PollFooterProps = {
 	pollId: string;
 	title: string;
 	turnout: number | undefined;
+	/** The Poll's minimum Turnout, for the "Fewer than N votes" line while `turnout` is hidden. */
+	minTurnout?: number;
 	/** Unknown until the discussion has been opened once. */
 	commentCount?: number;
 	/** On the poll page Comments leads down to the discussion; elsewhere to the poll page's. */
@@ -47,6 +49,7 @@ export function PollFooter({
 	pollId,
 	title,
 	turnout,
+	minTurnout,
 	commentCount,
 	isPage,
 	bookmarked,
@@ -73,7 +76,7 @@ export function PollFooter({
 		size: 'xs',
 		className: 'rounded-full px-2 text-caption-1 font-normal',
 	});
-	const voted = useVotedText()({ participantCount: turnout });
+	const voted = useVotedText()({ participantCount: turnout, minTurnout });
 
 	return (
 		// One 44px row with no divider above it: the card's own padding sets it off. Too narrow for one row

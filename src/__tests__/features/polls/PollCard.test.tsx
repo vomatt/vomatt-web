@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { ActingProvider } from '@/features/communities/ActingProvider';
 import { PollCard } from '@/features/polls/components/PollCard';
 import { Poll } from '@/features/polls/schema';
-import { forgetViewerGender } from '@/features/polls/viewerGender';
 
 import { leavePage, reload } from '../../helpers/reload';
 
@@ -45,12 +44,10 @@ const mockUnlikePoll = jest.fn();
 const mockSharePoll = jest.fn();
 
 const mockEditProfile = jest.fn();
-const mockGetMyProfile = jest.fn();
 
 jest.mock('@/features/blocks/service', () => ({ blockUser: jest.fn() }));
 jest.mock('@/lib/api/services/users', () => ({
 	editProfile: (...args: any[]) => mockEditProfile(...args),
-	getMyProfile: (...args: any[]) => mockGetMyProfile(...args),
 }));
 jest.mock('@/features/polls/service', () => ({
 	closePoll: (...args: any[]) => mockClosePoll(...args),
@@ -1516,6 +1513,11 @@ describe('PollCard: a poll with voting conditions below the minimum Turnout', ()
 	const conditions = { genders: ['FEMALE' as const] };
 	const hidden = (poll: Poll): Poll => ({ ...poll, eligibility: conditions, participantCount: undefined, totalVotes: undefined });
 
+	it('says the Poll\'s own minimum instead of a count while it is Open', () => {
+		render(<PollCard poll={{ ...hidden(openPoll), minTurnout: 25 }} viewerId="user-voter" />);
+		expect(screen.getByText('Fewer than 25 votes')).toBeInTheDocument();
+	});
+
 	it('says fewer than 10 votes instead of a count while it is Open', () => {
 		render(<PollCard poll={hidden(openPoll)} viewerId="user-voter" />);
 		expect(screen.getByText('Fewer than 10 votes')).toBeInTheDocument();
@@ -1549,9 +1551,7 @@ describe('PollCard: voting by voting conditions', () => {
 	const refusedIncomplete = { ok: false, errorCode: 'vote.ballot.profile_incomplete', message: '' };
 
 	beforeEach(() => {
-		forgetViewerGender();
 		mockEditProfile.mockResolvedValue({ ok: true });
-		mockGetMyProfile.mockResolvedValue({ gender: 'MALE' });
 	});
 
 	it('tells an eligible voter that voting shows they are in the group', () => {
@@ -1569,11 +1569,15 @@ describe('PollCard: voting by voting conditions', () => {
 		expect(screen.queryByRole('button', { name: /Vote|Pick an option/ })).not.toBeInTheDocument();
 	});
 
-	it('names an undisclosed gender as the reason, without a prompt to change it', async () => {
-		mockGetMyProfile.mockResolvedValue({ gender: 'UNDISCLOSED' });
-		render(<PollCard poll={{ ...conditioned, myEligibility: 'NOT_ELIGIBLE' }} viewerId="user-voter" />);
+	it('names an undisclosed gender as the reason, without a prompt to change it', () => {
+		render(
+			<PollCard
+				poll={{ ...conditioned, myEligibility: 'NOT_ELIGIBLE', myEligibilityReason: 'GENDER_UNDISCLOSED' }}
+				viewerId="user-voter"
+			/>
+		);
 		expect(
-			await screen.findByText(
+			screen.getByText(
 				'This poll is for women aged 18–29. You chose not to share your gender. You can still bookmark it and see the result.'
 			)
 		).toBeInTheDocument();

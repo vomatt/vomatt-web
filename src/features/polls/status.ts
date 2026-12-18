@@ -103,8 +103,8 @@ export const holdsBallot = (poll: Pick<Poll, 'myOptionId' | 'myBallotAnonymous'>
 	!!poll.myOptionId || poll.myBallotAnonymous != null;
 
 /**
- * The API's `eligibility_min_turnout`: below it a Poll with conditions hides its Turnout. Not in the
- * contract, so it is copied here; the admin may only raise it.
+ * The API's default `eligibility_min_turnout`, for where there is no Poll to read `minTurnout` from
+ * (the Poll being created). A Poll carries its own `minTurnout`.
  */
 export const MIN_TURNOUT = 10;
 
