@@ -13,9 +13,9 @@ import { WINNER_TEXT, WinnerName } from './ElectedMark';
 /** "1,284 voted", or "Fewer than 10 votes" while a Poll with conditions hides its Turnout. */
 export function useVotedText() {
 	const { t, currentLanguage } = useLanguage();
-	return (poll: Pick<Poll, 'participantCount' | 'totalVotes'>) => {
+	return (poll: Pick<Poll, 'participantCount' | 'totalVotes' | 'minTurnout'>) => {
 		const turnout = getTurnout(poll);
-		if (turnout === undefined) return t('poll.fewVotes', { count: MIN_TURNOUT.toLocaleString(toLocaleTag(currentLanguage)) });
+		if (turnout === undefined) return t('poll.fewVotes', { count: (poll.minTurnout ?? MIN_TURNOUT).toLocaleString(toLocaleTag(currentLanguage)) });
 		return t('poll.voted', { count: turnout.toLocaleString(toLocaleTag(currentLanguage)) });
 	};
 }

@@ -291,6 +291,7 @@ export function PollCard({
 					pollId={id}
 					title={title}
 					turnout={ballot.turnout}
+					minTurnout={poll.minTurnout}
 					commentCount={commentCount ?? poll.commentCount}
 					isPage={isPage}
 					bookmarked={!!poll.bookmarked}

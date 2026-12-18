@@ -6863,6 +6863,13 @@
             "example" : false,
             "type" : "boolean"
           },
+          "minTurnout" : {
+            "description" : "Minimum Turnout of a Poll with `eligibility` (`eligibility_min_turnout`, default 10): while it holds fewer Ballots, `participantCount`, `totalVotes` and `options[].votes` are null. The same for every caller; null when the Poll has no conditions",
+            "example" : 10,
+            "format" : "int32",
+            "nullable" : true,
+            "type" : "integer"
+          },
           "myBallotAnonymous" : {
             "description" : "Whether the caller's Ballot is Anonymous. Null when the caller holds no Ballot (or is not signed in); still set when `myOptionId` is null because the caller's Anonymous Ballot was sealed",
             "example" : false,
@@ -6886,6 +6893,13 @@
               "type" : "string"
             },
             "type" : "array"
+          },
+          "myEligibilityReason" : {
+            "description" : "Why the caller may not vote when `myEligibility` is NOT_ELIGIBLE: GENDER_UNDISCLOSED (the Poll asks for gender and the caller's is UNDISCLOSED), GENDER (the caller's gender is not one the Poll lists) or AGE (the caller's age on the day the Poll opens is in no listed band, under 18 included). When several fail, the first in that order. Null whenever `myEligibility` is not NOT_ELIGIBLE",
+            "enum" : [ "GENDER_UNDISCLOSED", "GENDER", "AGE" ],
+            "example" : "GENDER_UNDISCLOSED",
+            "nullable" : true,
+            "type" : "string"
           },
           "myOptionId" : {
             "description" : "ID of the option in the caller's Ballot. Null when the caller is not signed in, holds no Ballot in this Poll, on the create response, or when the caller's Anonymous Ballot was sealed after the Poll Ended (within a day of the end; `myBallotAnonymous` still says the caller took part)",

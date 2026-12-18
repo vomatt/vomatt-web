@@ -133,6 +133,8 @@ export const EligibilitySchema = z.object({
 /** Whether the viewer may cast a first Ballot; null signed out, without conditions or while acting. */
 export const ViewerEligibilitySchema = z.enum(['ELIGIBLE', 'PROFILE_INCOMPLETE', 'NOT_ELIGIBLE']);
 /** What a `PROFILE_INCOMPLETE` viewer can fix. */
+/** Why a `NOT_ELIGIBLE` viewer can't vote; the first that fails, in this order. */
+export const EligibilityReasonSchema = z.enum(['GENDER_UNDISCLOSED', 'GENDER', 'AGE']);
 export const EligibilityGapSchema = z.enum(['CONSENT', 'GENDER', 'BIRTHDAY']);
 
 /**
@@ -246,6 +248,9 @@ export const PollSchema = z.object({
 	eligibility: EligibilitySchema.nullish(),
 	myEligibility: ViewerEligibilitySchema.nullish(),
 	myEligibilityMissing: z.array(EligibilityGapSchema).nullish(),
+	myEligibilityReason: EligibilityReasonSchema.nullish(),
+	/** The Turnout a Poll with conditions needs before it shows one (`eligibility_min_turnout`); null without conditions. */
+	minTurnout: z.number().int().nullish().transform((count) => count ?? undefined),
 	options: z.array(PollOptionSchema),
 	tags: z.array(TagDtoSchema).nullish(),
 });
